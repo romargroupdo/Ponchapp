@@ -163,7 +163,7 @@ El seed incluye conceptos (incentivo, viático, cooperativa, seguro), la coopera
 1. Crea un proyecto en Supabase y enlázalo: `npx supabase link --project-ref <ref>`.
 2. Sube las migraciones: `npx supabase db push` (no subas el seed a producción).
 3. En Supabase → Authentication → URL Configuration, define `Site URL` y agrega `https://<tu-dominio>/auth/confirm` a las Redirect URLs.
-4. En Vercel, importa el repositorio y define las variables de entorno de la tabla anterior.
+4. En Vercel, importa el repositorio y define las variables de entorno de la tabla anterior. Con la carpeta vinculada (`npx vercel link`), `powershell -ExecutionPolicy Bypass -File .\scripts\vercel-secrets.ps1` agrega las secretas: pide la llave secreta de Supabase sin mostrarla y genera las llaves de cifrado, kiosco y volantes. Guarda la `BANK_ENCRYPTION_KEY` que muestra al final.
 5. Despliega. Los modelos faciales se copian a `public/models` en el `postinstall` del build.
 
 ## Notas del entorno local

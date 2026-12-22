@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateSample, poseMatches, qualityScore, type FaceSnapshot } from "@/lib/face/quality";
+import { evaluateSample, pickMainFace, poseMatches, qualityScore, type FaceSnapshot } from "@/lib/face/quality";
 
 const good: FaceSnapshot = {
   faces: 1,
@@ -45,6 +45,19 @@ describe("poseMatches", () => {
     expect(poseMatches({ yaw: 0, pitch: 0.2 }, "up")).toBe(true);
     expect(poseMatches({ yaw: 0, pitch: -0.2 }, "down", { upPitchSign: 1 })).toBe(true);
     expect(poseMatches({ yaw: 0, pitch: 0.2 }, "down", { upPitchSign: 1 })).toBe(false);
+  });
+});
+
+describe("pickMainFace", () => {
+  const f = (w: number) => ({ boxRaw: [0, 0, w, w] });
+  it("elige al más cercano e ignora a quien espera detrás", () => {
+    expect(pickMainFace([f(0.12), f(0.35)])).toEqual({ face: f(0.35), count: 1 });
+  });
+  it("avisa si hay dos personas igual de cerca", () => {
+    expect(pickMainFace([f(0.32), f(0.35)]).count).toBe(2);
+  });
+  it("sin rostros", () => {
+    expect(pickMainFace([])).toEqual({ face: null, count: 0 });
   });
 });
 

@@ -37,7 +37,8 @@ export function ExitDialog({ open, onOpenChange }: { open: boolean; onOpenChange
         onOpenChange(v);
       }}
     >
-      <DialogContent className="max-w-sm rounded-3xl bg-brand-card p-6 sm:max-w-sm">
+      <DialogContent className="max-h-[calc(100dvh-1rem)] max-w-sm overflow-y-auto rounded-3xl bg-brand-card p-6 sm:max-w-sm short:max-w-3xl short:grid-cols-2 short:items-center short:p-4 short:pr-14">
+        <div className="grid gap-4">
         <DialogHeader className="text-left">
           <DialogTitle className="text-2xl font-black">Salir del kiosco</DialogTitle>
           <DialogDescription className="text-brand-muted">
@@ -48,6 +49,7 @@ export function ExitDialog({ open, onOpenChange }: { open: boolean; onOpenChange
           <PinDots length={pin.length} max={8} />
         </div>
         {error && <p className="text-center text-sm font-bold text-status-absent">{error}</p>}
+        </div>
         <PinPad value={pin} onChange={setPin} maxLength={8} disabled={pending} enterLabel="Salir" enterDisabled={pin.length < 4} onEnter={submit} />
       </DialogContent>
     </Dialog>

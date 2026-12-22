@@ -463,3 +463,11 @@ Las migraciones y el seed (10 empleados ficticios) crecen fase por fase; el READ
 - **Service Worker escrito a mano** (`public/sw.js`, sin Serwist): caché primero para modelos y estáticos, red primero para `/kiosco`. Se registra solo en producción.
 - **Dos manifiestos:** `app/manifest.ts` para el panel y `/kiosco/manifest.webmanifest` para el kiosco (abre en `/kiosco`, pantalla completa).
 - **Cola sin conexión en IndexedDB** sin dependencias (`lib/kiosk/offline-queue.ts`), máximo 2,000 ponches. Se envían en orden; si uno falla por red, los demás esperan.
+
+## 16. Reconocimiento facial más rápido y preciso
+
+- **Dos modos de análisis** (`lib/face/human.ts`): seguir el rostro (malla e iris, ~80 ms por cuadro) y capturar (vector y antifraude, ~260 ms). Antes corría todo en cada cuadro (~320 ms) y muchos parpadeos pasaban sin verse. Tiempos medidos en una Intel HD 4000.
+- **Comparación por coseno** (migración `0013_face_cosine`): los vectores se guardan con largo 1. Un rostro borroso u oscuro daba un vector corto que se parecía a cualquiera. Con los 36 rostros de ejemplo de Human y umbral 0.55, las confusiones bajaron de 6 a 1 en 775 comparaciones. No hay que volver a registrar a nadie.
+- **Prueba de vida:** ya no se elige el reto al azar; vale parpadear o girar. El vector se toma antes y después de la prueba y ambos deben ser de la misma persona.
+- **Registro en 3 pasos** (frente, un lado, el otro) en vez de 5. Las muestras de lado deben parecerse a la de frente (coseno 0.6) para no mezclar dos personas.
+- **Límite conocido:** el modelo `faceres` es liviano. Si con muchos empleados hay confusiones, el siguiente paso es un modelo de reconocimiento más fuerte, lo que obliga a registrar los rostros de nuevo.

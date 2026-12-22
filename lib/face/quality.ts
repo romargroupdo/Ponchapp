@@ -38,7 +38,7 @@ export type QualityIssue =
 
 export const ISSUE_MESSAGES: Record<QualityIssue, string> = {
   no_face: "No veo ningún rostro",
-  many_faces: "Debe haber una sola persona frente a la cámara",
+  many_faces: "De uno en uno, por favor",
   too_far: "Acércate un poco",
   too_close: "Aléjate un poco",
   off_center: "Centra tu rostro en el óvalo",
@@ -52,22 +52,25 @@ export const ISSUE_MESSAGES: Record<QualityIssue, string> = {
 
 export const POSE_PROMPTS: Record<Pose, string> = {
   front: "Mira al frente",
-  left: "Gira un poco la cabeza hacia un lado",
-  right: "Ahora gira un poco hacia el otro lado",
+  left: "Gira un poco la cabeza a un lado",
+  right: "Ahora al otro lado",
   up: "Levanta un poco la barbilla",
   down: "Baja un poco la barbilla",
 };
 
 export const THRESHOLDS = {
-  minFaceWidth: 0.22,
+  minFaceWidth: 0.18,
   maxFaceWidth: 0.75,
-  maxCenterOffset: 0.18,
-  minBrightness: 60,
-  maxBrightness: 210,
+  maxCenterOffset: 0.22,
+  // Luz del rostro, no del cuarto: una piel oscura bien iluminada puede medir 45–60
+  minBrightness: 38,
+  maxBrightness: 225,
   minScore: 0.75,
   minReal: 0.4,
-  frontMaxAngle: 0.18,
-  turnMinYaw: 0.22,
+  frontMaxYaw: 0.25,
+  // Más amplio que el giro: la tableta suele estar más baja o más alta que la cara
+  frontMaxPitch: 0.35,
+  turnMinYaw: 0.28,
   tiltMinPitch: 0.15,
 };
 
@@ -107,16 +110,27 @@ export function poseMatches(s: Pick<FaceSnapshot, "yaw" | "pitch">, pose: Pose, 
   const T = THRESHOLDS;
   switch (pose) {
     case "front":
-      return Math.abs(yaw) <= T.frontMaxAngle && Math.abs(pitch) <= T.frontMaxAngle;
+      return Math.abs(yaw) <= T.frontMaxYaw && Math.abs(pitch) <= T.frontMaxPitch;
     case "left":
-      return Math.abs(yaw) >= T.turnMinYaw && Math.abs(pitch) <= 0.3;
+      return Math.abs(yaw) >= T.turnMinYaw && Math.abs(pitch) <= T.frontMaxPitch;
     case "right":
-      return Math.abs(yaw) >= T.turnMinYaw && Math.abs(pitch) <= 0.3 && (ref?.leftYawSign === undefined || Math.sign(yaw) === -ref.leftYawSign);
+      return Math.abs(yaw) >= T.turnMinYaw && Math.abs(pitch) <= T.frontMaxPitch && (ref?.leftYawSign === undefined || Math.sign(yaw) === -ref.leftYawSign);
     case "up":
       return Math.abs(pitch) >= T.tiltMinPitch && Math.abs(yaw) <= 0.25;
     case "down":
       return Math.abs(pitch) >= T.tiltMinPitch && Math.abs(yaw) <= 0.25 && (ref?.upPitchSign === undefined || Math.sign(pitch) === -ref.upPitchSign);
   }
+}
+
+/**
+ * El rostro principal es el más grande (el más cercano). Los demás solo cuentan si son casi
+ * igual de grandes: la gente que espera detrás en la fila no debe bloquear a quien poncha.
+ */
+export function pickMainFace<T extends { boxRaw: ArrayLike<number> }>(faces: T[]): { face: T | null; count: number } {
+  if (faces.length === 0) return { face: null, count: 0 };
+  const sorted = [...faces].sort((a, b) => b.boxRaw[2] - a.boxRaw[2]);
+  const main = sorted[0];
+  return { face: main, count: sorted.filter((f) => f.boxRaw[2] >= main.boxRaw[2] * 0.75).length };
 }
 
 /** Calidad 0..1 combinada, para guardar junto al vector. */

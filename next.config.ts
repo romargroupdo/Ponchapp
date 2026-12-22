@@ -22,6 +22,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // 13 MB de modelos que casi nunca cambian: que el navegador no los vuelva a pedir
+        source: "/models/:file*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=31536000" }],
+      },
+      {
         // El Service Worker nunca se guarda en caché: cada versión nueva llega al recargar
         source: "/sw.js",
         headers: [

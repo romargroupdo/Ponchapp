@@ -17,28 +17,16 @@ export function FaceFrame({
 }) {
   const stroke = { idle: "var(--brand-label)", ok: "var(--status-present)", warn: "var(--brand-yellow)", bad: "var(--status-absent)" }[tone];
   return (
-    <div className={cn("relative aspect-[4/3] w-full overflow-hidden rounded-3xl bg-black", className)}>
+    <div className={cn("relative aspect-[4/3] w-full overflow-hidden rounded-3xl bg-black [container-type:size]", className)}>
       <video ref={videoRef} playsInline muted className="absolute inset-0 size-full -scale-x-100 object-cover" />
-      <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" className="pointer-events-none absolute inset-0 size-full">
-        <defs>
-          <mask id="face-hole">
-            <rect width="400" height="300" fill="white" />
-            <ellipse cx="200" cy="150" rx="82" ry="108" fill="black" />
-          </mask>
-        </defs>
-        <rect width="400" height="300" fill="rgba(27,36,64,0.55)" mask="url(#face-hole)" />
-        <ellipse
-          cx="200"
-          cy="150"
-          rx="82"
-          ry="108"
-          fill="none"
-          stroke={stroke}
-          strokeWidth="4"
-          strokeDasharray={tone === "idle" ? "10 8" : undefined}
-          className="transition-[stroke] duration-200"
-        />
-      </svg>
+      {/* Óvalo guía: siempre entero y centrado, sea el cuadro ancho o alto */}
+      <div
+        className={cn(
+          "pointer-events-none absolute inset-0 m-auto aspect-[164/216] h-[min(70cqh,112cqw)] translate-y-[3cqh] rounded-[50%] border-4 shadow-[0_0_0_200vmax_rgb(27_36_64/0.55)] transition-[border-color] duration-200",
+          tone === "idle" && "border-dashed",
+        )}
+        style={{ borderColor: stroke }}
+      />
       {children}
     </div>
   );

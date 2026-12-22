@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { isTempSession, sessionCookieOptions } from "@/lib/supabase/remember";
 
 /** Rutas que no requieren sesión de usuario. El kiosco usa su propio token de dispositivo. */
 // /volante: enlace firmado de un volante compartido (vence en 72 h)
@@ -22,7 +23,8 @@ export async function proxy(request: NextRequest) {
         setAll: (toSet) => {
           toSet.forEach(({ name, value }) => request.cookies.set(name, value));
           response = NextResponse.next({ request });
-          toSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+          const temp = isTempSession(request.cookies.getAll());
+          toSet.forEach(({ name, value, options }) => response.cookies.set(name, value, sessionCookieOptions(options, temp)));
         },
       },
     },

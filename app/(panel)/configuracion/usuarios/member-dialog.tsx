@@ -6,6 +6,7 @@ import { FormDialog } from "@/components/form-dialog";
 import { Field, NativeSelect, SubmitButton } from "@/components/forms";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { addMember } from "../actions";
 
 type Opt = { id: string; name: string };
@@ -68,7 +69,7 @@ export function MemberDialog({ branches, employees }: { branches: Opt[]; employe
             </Field>
           )}
           <Field label="Contraseña temporal (opcional)" htmlFor="m-pass" error={errors.password} hint="Mínimo 10 caracteres. Vacío = invitación por correo.">
-            <Input id="m-pass" name="password" type="password" autoComplete="new-password" />
+            <PasswordInput id="m-pass" name="password" autoComplete="new-password" />
           </Field>
           <SubmitButton pending={pending} className="w-full">
             Dar acceso

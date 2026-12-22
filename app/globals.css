@@ -5,6 +5,9 @@
 @config "../tailwind.config.mts";
 
 @custom-variant dark (&:is(.dark *));
+/* Pantallas bajas (celular acostado) y altas, para el kiosco */
+@custom-variant short (@media (max-height: 500px));
+@custom-variant tall (@media (min-height: 860px));
 
 @theme inline {
   --color-background: var(--background);
@@ -166,4 +169,11 @@
 input[type="checkbox"],
 input[type="radio"] {
   accent-color: var(--brand-yellow);
+}
+
+/* Márgenes del kiosco: respetan la muesca y las barras del sistema en pantalla completa */
+@utility kiosk-safe {
+  --kiosk-pad: clamp(0.5rem, 2vmin, 1.5rem);
+  padding: max(var(--kiosk-pad), env(safe-area-inset-top)) max(var(--kiosk-pad), env(safe-area-inset-right))
+    max(var(--kiosk-pad), env(safe-area-inset-bottom)) max(var(--kiosk-pad), env(safe-area-inset-left));
 }

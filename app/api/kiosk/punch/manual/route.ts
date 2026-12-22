@@ -32,8 +32,8 @@ export async function POST(request: Request) {
   const result = data as RegisterResult;
   if (result.status === "ok" && !result.replayed) {
     const punchId = result.punch_id;
-    after(() => recomputeForPunch(punchId));
-    await saveEvidence(admin, device, result.punch_id, result.punched_at, parsed.data.evidence);
+    const punchedAt = result.punched_at;
+    after(() => Promise.all([recomputeForPunch(punchId), saveEvidence(admin, device, punchId, punchedAt, parsed.data.evidence)]));
   }
   return Response.json(await toKioskResponse(admin, result));
 }

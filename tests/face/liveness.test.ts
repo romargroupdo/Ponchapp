@@ -1,74 +1,66 @@
 import { describe, expect, it } from "vitest";
-import { EYE_INDICES, LIVENESS, eyeOpenness, initLiveness, pickChallenge, stepLiveness, type LivenessFrame, type LivenessState } from "@/lib/face/liveness";
+import { EYE_INDICES, LIVENESS, eyeOpenness, initLiveness, passesSpoofCheck, stepLiveness, type LivenessFrame } from "@/lib/face/liveness";
 
-function run(state: LivenessState, frames: Partial<LivenessFrame>[]) {
-  return frames.reduce((s, f, i) => stepLiveness(s, { t: i * 100, eyeOpenness: 0.3, yaw: 0, real: 0.9, live: 0.9, ...f }), state);
+function run(frames: Partial<LivenessFrame>[], stepMs = 80) {
+  return frames.reduce((s, f, i) => stepLiveness(s, { t: i * stepMs, eyeOpenness: 0.3, yaw: 0, ...f }), initLiveness());
 }
 const open = (n: number) => Array.from({ length: n }, () => ({ eyeOpenness: 0.3 }));
 
 describe("prueba de vida: parpadeo", () => {
   it("pasa con ojos abiertos → cerrados → abiertos", () => {
-    const s = run(initLiveness("blink"), [...open(3), { eyeOpenness: 0.1 }, { eyeOpenness: 0.12 }, { eyeOpenness: 0.29 }]);
-    expect(s.phase).toBe("passed");
-    expect(s.score).toBeGreaterThan(0.9);
+    expect(run([...open(3), { eyeOpenness: 0.1 }, { eyeOpenness: 0.29 }])).toMatchObject({ phase: "passed", method: "blink" });
   });
 
   it("no pasa si los ojos nunca se cierran (foto)", () => {
-    const s = run(initLiveness("blink"), open(20));
-    expect(s.phase).toBe("waiting");
+    expect(run(open(40)).phase).toBe("waiting");
   });
 
-  it("falla por tiempo si no parpadea", () => {
-    const frames = Array.from({ length: LIVENESS.timeoutMs / 100 + 2 }, () => ({ eyeOpenness: 0.3 }));
-    const s = run(initLiveness("blink"), frames);
-    expect(s.phase).toBe("failed");
-    expect(s.failure).toBe("timeout");
+  it("no pasa con el temblor normal de la medición", () => {
+    const noisy = Array.from({ length: 60 }, (_, i) => ({ eyeOpenness: 0.3 + (i % 2 ? 0.04 : -0.04), yaw: i % 3 ? 0.04 : -0.04 }));
+    expect(run(noisy).phase).toBe("waiting");
+  });
+
+  it("falla por tiempo si no hace nada", () => {
+    expect(run(open(Math.ceil(LIVENESS.timeoutMs / 80) + 2)).phase).toBe("failed");
   });
 
   it("ojos cerrados demasiado tiempo no cuenta como parpadeo", () => {
-    const closed = Array.from({ length: 12 }, () => ({ eyeOpenness: 0.08 }));
-    const s = run(initLiveness("blink"), [...open(3), ...closed, { eyeOpenness: 0.3 }]);
-    expect(s.phase).not.toBe("passed");
+    const closed = Array.from({ length: 15 }, () => ({ eyeOpenness: 0.08 }));
+    expect(run([...open(3), ...closed, { eyeOpenness: 0.3 }]).phase).toBe("waiting");
   });
 
-  it("falla como suplantación si los modelos dan puntaje bajo", () => {
-    const s = [...open(3), { eyeOpenness: 0.1 }, { eyeOpenness: 0.3 }].reduce(
-      (st, f, i) => stepLiveness(st, { t: i * 100, yaw: 0, real: 0.2, live: 0.2, ...f }),
-      initLiveness("blink"),
-    );
-    expect(s.phase).toBe("failed");
-    expect(s.failure).toBe("spoof");
-  });
-
-  it("ignora cuadros sin medición de ojos para la línea base", () => {
-    const s = run(initLiveness("blink"), [{ eyeOpenness: null }, { eyeOpenness: null }, ...open(2)]);
-    expect(s.phase).toBe("baseline");
+  it("corrige la referencia si empezó con los ojos a medio cerrar", () => {
+    const s = run([{ eyeOpenness: 0.15 }, { eyeOpenness: 0.15 }, { eyeOpenness: 0.15 }, ...open(10), { eyeOpenness: 0.12 }, { eyeOpenness: 0.3 }]);
+    expect(s).toMatchObject({ phase: "passed", method: "blink" });
   });
 });
 
 describe("prueba de vida: giro de cabeza", () => {
   it("pasa al girar y volver al frente (cualquier lado)", () => {
     for (const side of [1, -1]) {
-      const s = run(initLiveness("turn"), [{}, {}, {}, { yaw: 0.15 * side }, { yaw: 0.35 * side }, { yaw: 0.2 * side }, { yaw: 0.05 * side }]);
-      expect(s.phase).toBe("passed");
+      expect(run([{}, {}, {}, { yaw: 0.15 * side }, { yaw: 0.35 * side }, { yaw: 0.2 * side }, { yaw: 0.05 * side }])).toMatchObject({ phase: "passed", method: "turn" });
     }
   });
 
   it("no pasa si gira pero no vuelve", () => {
-    const s = run(initLiveness("turn"), [{}, {}, {}, { yaw: 0.4 }, { yaw: 0.4 }]);
-    expect(s.phase).toBe("turned");
+    expect(run([{}, {}, {}, { yaw: 0.4 }, { yaw: 0.4 }]).phase).toBe("waiting");
   });
 
-  it("mide el giro respecto a la línea base, no a cero", () => {
-    const s = run(initLiveness("turn"), [{ yaw: 0.2 }, { yaw: 0.2 }, { yaw: 0.2 }, { yaw: 0.4 }]);
-    expect(s.phase).toBe("waiting");
+  it("mide el giro respecto a la referencia, no a cero", () => {
+    expect(run([{ yaw: 0.2 }, { yaw: 0.2 }, { yaw: 0.2 }, { yaw: 0.4 }, { yaw: 0.2 }]).phase).toBe("waiting");
+  });
+
+  it("vale aunque no se puedan medir los ojos (lentes)", () => {
+    const g = [0, 0, 0, 0.35, 0].map((yaw) => ({ yaw, eyeOpenness: null }));
+    expect(run(g)).toMatchObject({ phase: "passed", method: "turn" });
   });
 });
 
-describe("pickChallenge", () => {
-  it("elige según el azar", () => {
-    expect(pickChallenge(() => 0.1)).toBe("blink");
-    expect(pickChallenge(() => 0.9)).toBe("turn");
+describe("passesSpoofCheck", () => {
+  it("decide con el promedio de los cuadros, no con uno solo", () => {
+    expect(passesSpoofCheck([{ real: 0.3, live: 0.9 }, { real: 0.8, live: 0.9 }, { real: 0.8, live: 0.9 }]).ok).toBe(true);
+    expect(passesSpoofCheck([{ real: 0.2, live: 0.9 }, { real: 0.3, live: 0.9 }, { real: 0.4, live: 0.9 }]).ok).toBe(false);
+    expect(passesSpoofCheck([{ real: 0.9, live: 0.1 }]).ok).toBe(false);
   });
 });
 

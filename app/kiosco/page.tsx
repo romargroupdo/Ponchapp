@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   manifest: "/kiosco/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Kiosco", statusBarStyle: "black-translucent" },
 };
-export const viewport: Viewport = { themeColor: "#1B2440", userScalable: false };
+export const viewport: Viewport = { themeColor: "#1B2440", userScalable: false, viewportFit: "cover" };
 
 export default async function KioskPage() {
   const device = await getKioskDevice();

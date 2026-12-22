@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CameraOff, CheckCircle2, Loader2, RotateCcw, ScanFace, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -10,24 +10,30 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { BadgeLabel, PillTitle } from "@/components/brand/typography";
 import { FaceFrame } from "@/components/face/face-frame";
 import { CAMERA_MESSAGES, useCamera } from "@/hooks/use-camera";
-import { FACE_MODEL_VERSION, getHuman } from "@/lib/face/human";
+import { combine, cosine } from "@/lib/face/embedding";
+import { FACE_MODEL_VERSION, createFaceReader, getHuman } from "@/lib/face/human";
 import {
   ISSUE_MESSAGES,
   POSE_PROMPTS,
   evaluateSample,
-  meanLuminance,
   qualityScore,
-  type FaceSnapshot,
   type Pose,
   type QualityIssue,
 } from "@/lib/face/quality";
 import { acceptConsent, enrollFace } from "@/app/(panel)/empleados/actions";
 import { cn } from "@/lib/utils";
 
-const POSES: Pose[] = ["front", "left", "right", "up", "down"];
-const MIN_SAMPLES = 3;
-const STABLE_FRAMES = 4;
-const POSE_LABEL: Record<Pose, string> = { front: "Frente", left: "Lado 1", right: "Lado 2", up: "Arriba", down: "Abajo" };
+/** Tres muestras bastan: el kiosco siempre compara de frente y los lados cubren a quien llega un poco girado */
+const POSES: Pose[] = ["front", "left", "right"];
+/** Cuadros que se combinan en cada muestra: más de frente, que es como se poncha */
+const SHOTS: Partial<Record<Pose, number>> = { front: 5 };
+const DEFAULT_SHOTS = 3;
+/** Cuadros seguidos en la pose correcta antes de capturar */
+const STABLE_FRAMES = 2;
+/** Parecido mínimo con los cuadros anteriores: de frente y al girar */
+const SAME_FRONT = 0.7;
+const SAME_SIDE = 0.6;
+const POSE_LABEL: Partial<Record<Pose, string>> = { front: "De frente", left: "Un lado", right: "El otro lado" };
 
 type Sample = { pose: Pose; quality: number; embedding: number[] };
 type Props = {
@@ -39,6 +45,8 @@ type Props = {
 
 export function EnrollWizard(props: Props) {
   const [consented, setConsented] = useState(props.hasConsent);
+  // Los modelos se preparan mientras se lee el consentimiento: al aceptar, ya están listos
+  useEffect(() => void getHuman().catch(() => undefined), []);
   return consented ? <Capture {...props} /> : <ConsentStep {...props} onAccepted={() => setConsented(true)} />;
 }
 
@@ -85,25 +93,41 @@ function Capture({ employeeId, employeeName }: Props) {
   const { videoRef, status, retry } = useCamera();
   const [phase, setPhase] = useState<Phase>("loading");
   const [poseIdx, setPoseIdx] = useState(0);
+  /** Avance 0..1 de la muestra actual */
+  const [progress, setProgress] = useState(0);
   const [samples, setSamples] = useState<Sample[]>([]);
   const [issues, setIssues] = useState<QualityIssue[]>(["no_face"]);
-  const [flash, setFlash] = useState(false);
   const [message, setMessage] = useState<string>("");
-
-  // Estado mutable del bucle (evita re-render por frame)
-  const loop = useRef({ stable: 0, poseIdx: 0, leftYawSign: undefined as number | undefined, upPitchSign: undefined as number | undefined, samples: [] as Sample[] });
   // Cambiar runId reinicia el bucle de captura (botón "Intentar de nuevo")
   const [runId, setRunId] = useState(0);
   const [finished, setFinished] = useState(false);
 
-  const submit = useCallback(
-    async (all: Sample[]) => {
-      setFinished(true);
+  // Bucle de detección: corre mientras la cámara esté lista y no se haya terminado
+  useEffect(() => {
+    if (status !== "ready" || finished) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const reader = createFaceReader();
+    const L = {
+      stable: 0,
+      poseIdx: 0,
+      leftYawSign: undefined as number | undefined,
+      shots: [] as { embedding: number[]; quality: number }[],
+      misses: 0,
+      samples: [] as Sample[],
+    };
+    const schedule = (ms: number) => {
+      if (active) timer = setTimeout(() => void tick().catch(() => schedule(500)), ms);
+    };
+
+    async function save(all: Sample[]) {
+      active = false;
       setPhase("saving");
-      const res = await enrollFace({ employeeId, modelVersion: FACE_MODEL_VERSION, samples: all });
+      setFinished(true);
+      const res = await enrollFace({ employeeId, modelVersion: FACE_MODEL_VERSION, samples: all }).catch(() => ({ ok: false as const, error: "Sin conexión. Intenta de nuevo.", duplicate: undefined }));
       if (res.ok) {
         setPhase("done");
-        toast.success(`Rostro enrolado con ${res.samples} muestras`);
+        toast.success("Rostro registrado");
       } else if (res.duplicate) {
         setPhase("duplicate");
         setMessage(`${res.error} Coincide con ${res.duplicate.name} (similitud ${(res.duplicate.similarity * 100).toFixed(0)} %).`);
@@ -111,86 +135,76 @@ function Capture({ employeeId, employeeName }: Props) {
         setPhase("error");
         setMessage(res.error);
       }
-    },
-    [employeeId],
-  );
-
-  // Bucle de detección: corre mientras la cámara esté lista y no se haya terminado
-  useEffect(() => {
-    if (status !== "ready" || finished) return;
-    let active = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const canvas = document.createElement("canvas");
-    canvas.width = 48;
-    canvas.height = 48;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-    const L = loop.current;
-    const schedule = (ms: number) => {
-      if (active) timer = setTimeout(tick, ms);
-    };
-
-    function capture(sample: Sample, snap: FaceSnapshot) {
-      if (sample.pose === "left") L.leftYawSign = Math.sign(snap.yaw);
-      if (sample.pose === "up") L.upPitchSign = Math.sign(snap.pitch);
-      L.samples = [...L.samples, sample];
-      L.stable = 0;
-      setSamples(L.samples);
-      setFlash(true);
-      setTimeout(() => setFlash(false), 450);
-      if (L.samples.length >= POSES.length) {
-        active = false;
-        void submit(L.samples);
-        return;
-      }
-      L.poseIdx += 1;
-      setPoseIdx(L.poseIdx);
-      schedule(900); // pausa breve para leer la siguiente indicación
     }
 
     async function tick() {
       const video = videoRef.current;
       if (!active) return;
-      if (!video || video.readyState < 2) return schedule(200);
-      const human = await getHuman();
-      const res = await human.detect(video);
-      if (!active) return;
-
-      const faces = res.face.filter((f) => f.score >= 0.5);
-      const f = faces[0];
-      let snap: FaceSnapshot = { faces: faces.length, box: [0, 0, 0, 0], score: 0, yaw: 0, pitch: 0, brightness: 0, hasEmbedding: false };
-      if (f) {
-        const [bx, by, bw, bh] = f.box;
-        ctx.drawImage(video, bx, by, bw, bh, 0, 0, 48, 48);
-        snap = {
-          faces: faces.length,
-          box: f.boxRaw as [number, number, number, number],
-          score: f.score,
-          yaw: f.rotation?.angle.yaw ?? 0,
-          pitch: f.rotation?.angle.pitch ?? 0,
-          brightness: meanLuminance(ctx.getImageData(0, 0, 48, 48).data),
-          real: f.real,
-          hasEmbedding: (f.embedding?.length ?? 0) === 1024,
-        };
-      }
+      if (!video || video.readyState < 2 || !video.videoWidth) return schedule(200);
       const pose = POSES[L.poseIdx];
-      const found = evaluateSample(snap, pose, { leftYawSign: L.leftYawSign, upPitchSign: L.upPitchSign });
+      // Seguir el rostro (rápido) hasta que esté bien colocado; entonces, cuadros completos
+      const capturing = L.stable >= STABLE_FRAMES;
+      const { snap, face } = await reader.read(video, capturing ? "capture" : "track");
+      if (!active) return;
+      const found = evaluateSample(snap, pose, { leftYawSign: L.leftYawSign }).filter((i) => capturing || i !== "no_embedding");
       setIssues(found);
-      if (found.length === 0 && f?.embedding) {
-        L.stable += 1;
-        if (L.stable >= STABLE_FRAMES) {
-          return capture({ pose, quality: qualityScore(snap), embedding: Array.from(f.embedding) }, snap);
-        }
-      } else {
+      if (found.length > 0) {
         L.stable = 0;
+        return schedule(10);
       }
-      schedule(90);
+      if (!capturing || !face?.embedding) {
+        L.stable += 1;
+        return schedule(10);
+      }
+
+      // Que todos los cuadros sean de la misma persona y ninguno salga movido
+      const embedding = Array.from(face.embedding);
+      const front = L.samples[0]?.embedding;
+      const same = L.shots.every((x) => cosine(x.embedding, embedding) >= SAME_FRONT) && (!front || cosine(front, embedding) >= SAME_SIDE);
+      if (!same) {
+        L.misses += 1;
+        if (L.misses >= 3) {
+          L.shots = [];
+          L.misses = 0;
+          setProgress(0);
+          if (front && cosine(front, embedding) < SAME_SIDE) {
+            // No coincide con la muestra de frente: empezar de nuevo, no mezclar dos personas
+            toast.warning("No parece la misma persona. Empezamos de nuevo: mira al frente.");
+            L.stable = 0;
+            L.poseIdx = 0;
+            L.samples = [];
+            L.leftYawSign = undefined;
+            setSamples([]);
+            setPoseIdx(0);
+          }
+          // Si no, el primer cuadro pudo ser el malo: repetir solo esta muestra
+        }
+        return schedule(10);
+      }
+      L.shots.push({ embedding, quality: qualityScore(snap) });
+      const wanted = SHOTS[pose] ?? DEFAULT_SHOTS;
+      setProgress(L.shots.length / wanted);
+      if (L.shots.length < wanted) return schedule(10);
+
+      if (pose === "left") L.leftYawSign = Math.sign(snap.yaw);
+      const quality = L.shots.reduce((a, x) => a + x.quality, 0) / L.shots.length;
+      L.samples = [...L.samples, { pose, quality, embedding: combine(L.shots.map((x) => x.embedding)) }];
+      setSamples(L.samples);
+      if (L.samples.length >= POSES.length) return void save(L.samples);
+      L.poseIdx += 1;
+      L.stable = 0;
+      L.shots = [];
+      L.misses = 0;
+      setPoseIdx(L.poseIdx);
+      setProgress(0);
+      schedule(250);
     }
 
     getHuman()
       .then(() => {
         if (!active) return;
         setPhase("capturing");
-        void tick();
+        schedule(0);
       })
       .catch(() => {
         setPhase("error");
@@ -201,12 +215,12 @@ function Capture({ employeeId, employeeName }: Props) {
       active = false;
       clearTimeout(timer);
     };
-  }, [status, finished, runId, videoRef, submit]);
+  }, [status, finished, runId, videoRef, employeeId]);
 
   const restart = () => {
-    loop.current = { stable: 0, poseIdx: 0, leftYawSign: undefined, upPitchSign: undefined, samples: [] };
     setSamples([]);
     setPoseIdx(0);
+    setProgress(0);
     setMessage("");
     setFinished(false);
     setPhase("loading");
@@ -214,9 +228,10 @@ function Capture({ employeeId, employeeName }: Props) {
   };
 
   const pose = POSES[poseIdx];
+  const percent = Math.round((Math.min(POSES.length, samples.length + (samples.length < POSES.length ? progress : 0)) / POSES.length) * 100);
   const ok = issues.length === 0;
   const cameraFailed = status === "denied" || status === "unavailable" || status === "error";
-  const tone = phase !== "capturing" ? "idle" : flash || ok ? "ok" : issues.includes("no_face") ? "idle" : "warn";
+  const tone = phase !== "capturing" ? "idle" : ok ? "ok" : issues.includes("no_face") ? "idle" : "warn";
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -237,9 +252,11 @@ function Capture({ employeeId, employeeName }: Props) {
               {status === "starting"
                 ? CAMERA_MESSAGES.starting
                 : phase === "loading"
-                  ? "Cargando modelos…"
+                  ? "Preparando…"
                   : phase === "capturing"
-                    ? POSE_PROMPTS[pose]
+                    ? progress > 0
+                      ? "Quédate así…"
+                      : POSE_PROMPTS[pose]
                     : phase === "saving"
                       ? "Guardando…"
                       : phase === "done"
@@ -253,7 +270,6 @@ function Capture({ employeeId, employeeName }: Props) {
             <span className="rounded-full bg-brand-yellow px-4 py-2 text-sm font-black text-brand-navy">{ISSUE_MESSAGES[issues[0]]}</span>
           </div>
         )}
-        {flash && <div className="absolute inset-0 animate-pulse bg-status-present/20" />}
         {!cameraFailed && (phase === "loading" || phase === "saving" || status === "starting") && (
           <div className="absolute inset-0 grid place-items-center">
             <Loader2 className="size-12 animate-spin text-brand-yellow" />
@@ -264,8 +280,11 @@ function Capture({ employeeId, employeeName }: Props) {
       <div className="space-y-4">
         <Card className="rounded-3xl">
           <CardContent className="space-y-4 p-6">
-            <BadgeLabel badge="PASO 2">MUESTRAS · {samples.length} / {POSES.length}</BadgeLabel>
+            <BadgeLabel badge="PASO 2">REGISTRO DEL ROSTRO</BadgeLabel>
             <p className="font-bold">{employeeName}</p>
+            <div className="h-3 overflow-hidden rounded-full bg-brand-navy/60" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+              <div className="h-full rounded-full bg-status-present transition-[width] duration-200" style={{ width: `${percent}%` }} />
+            </div>
             <ol className="space-y-2">
               {POSES.map((p, i) => {
                 const done = samples.some((s) => s.pose === p);
@@ -280,16 +299,10 @@ function Capture({ employeeId, employeeName }: Props) {
                   >
                     {done ? <CheckCircle2 className="size-5" /> : <ScanFace className="size-5" />}
                     {POSE_LABEL[p]}
-                    {i >= MIN_SAMPLES && <span className="ml-auto text-xs font-semibold opacity-70">opcional</span>}
                   </li>
                 );
               })}
             </ol>
-            {phase === "capturing" && samples.length >= MIN_SAMPLES && (
-              <Button size="lg" className="w-full" onClick={() => submit(samples)}>
-                Terminar con {samples.length} muestras
-              </Button>
-            )}
           </CardContent>
         </Card>
 
@@ -297,7 +310,7 @@ function Capture({ employeeId, employeeName }: Props) {
           <Card className="rounded-3xl border-status-present/50 bg-status-present/10">
             <CardContent className="space-y-4 p-6">
               <p className="flex items-center gap-2 text-lg font-black text-status-present">
-                <CheckCircle2 /> Rostro enrolado
+                <CheckCircle2 /> Rostro registrado
               </p>
               <p className="text-sm text-brand-muted">Solo se guardaron los vectores numéricos; las imágenes se descartaron.</p>
               <Button asChild size="lg" className="w-full">
@@ -319,7 +332,7 @@ function Capture({ employeeId, employeeName }: Props) {
         )}
 
         <p className="px-2 text-xs text-brand-muted">
-          Consejos: buena luz de frente, sin gorra ni lentes oscuros, una sola persona en cámara. La captura es automática cuando el óvalo se pone verde.
+          Toma unos segundos y es automático: solo sigue la indicación. Busca buena luz de frente y quítate la gorra y los lentes oscuros.
         </p>
       </div>
     </div>

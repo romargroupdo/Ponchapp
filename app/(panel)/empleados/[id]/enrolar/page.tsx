@@ -36,7 +36,7 @@ export default async function EnrollPage({ params }: PageProps<"/empleados/[id]/
       <Link href={`/empleados/${id}`} className="mb-6 inline-flex items-center gap-1.5 text-sm font-bold text-brand-label hover:underline">
         <ArrowLeft className="size-4" /> {name}
       </Link>
-      <PageHeader badge="ROSTRO" label="ENROLAMIENTO" title="Registra" pill="su rostro." description="Se toman de 3 a 5 muestras desde distintos ángulos. No se guardan fotos, solo vectores numéricos." />
+      <PageHeader badge="ROSTRO" label="ENROLAMIENTO" title="Registra" pill="su rostro." description="Tres movimientos y listo, en unos segundos. No se guardan fotos, solo vectores numéricos." />
       <EnrollWizard
         employeeId={id}
         employeeName={name}

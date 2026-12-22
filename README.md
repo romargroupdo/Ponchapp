@@ -83,7 +83,7 @@ Los correos de invitación y recuperación en local llegan a Mailpit: http://loc
 
 ## Base de datos
 
-- Migraciones versionadas en `supabase/migrations/` (`0001_…` a `0006_…` en la Fase 1; `0007_devices_punches` en la Fase 2; `0008_schedules_attendance` en la Fase 3; `0009_production` en la Fase 4; `0010_payroll` en la Fase 5; `0011_realtime` y `0012_face_similarity_null` en la Fase 6).
+- Migraciones versionadas en `supabase/migrations/` (`0001_…` a `0006_…` en la Fase 1; `0007_devices_punches` en la Fase 2; `0008_schedules_attendance` en la Fase 3; `0009_production` en la Fase 4; `0010_payroll` en la Fase 5; `0011_realtime` y `0012_face_similarity_null` en la Fase 6; `0013_face_cosine` compara los rostros por dirección del vector).
 - Seed con 2 empresas, 3 sucursales, 10 empleados ficticios, 4 turnos y una semana completa de ponches de ejemplo (la última semana de lunes a sábado ya pasada, con tardanza, horas extra, ausencia, licencia, turno nocturno y un día incompleto) en `supabase/seed.sql`. También trae 6 productos (uno inactivo), 4 metas (por departamento, general, personal y de la panadería) y dos semanas de producción de lunes a viernes.
 - RLS activo en todas las tablas. Resumen de permisos en [docs/PLAN.md §1.10](docs/PLAN.md).
 - `face_embeddings` y `employee_credentials` no tienen políticas para usuarios: solo se accede por funciones `SECURITY DEFINER` (enrolar, borrar, estado) o con la llave secreta del servidor. Los vectores nunca se envían al navegador.
@@ -97,7 +97,9 @@ Los correos de invitación y recuperación en local llegan a Mailpit: http://loc
 
 Cómo se poncha:
 
-- La persona se para frente a la cámara. El kiosco pide al azar **parpadear** o **girar la cabeza**, y además usa los modelos antispoof y liveness de Human.
+- La persona se para frente a la cámara y **parpadea** (o gira un poco la cabeza: vale lo primero que haga). Además se usan los modelos antispoof y liveness de Human.
+- El rostro se sigue con los modelos livianos y el vector sale de **3 cuadros combinados**. Si no reconoce a la persona, reintenta solo una vez con 3 cuadros más.
+- Se analiza a quien está más cerca; la gente que espera detrás no estorba. Cuando la persona se va, el resultado se quita y pasa el siguiente.
 - El navegador envía solo el vector y el resultado de la prueba de vida. El **servidor** busca con pgvector, aplica el umbral de la empresa y exige **margen contra el segundo candidato**. Si el resultado es ambiguo, no ponchea.
 - La hora es la del servidor. El tipo (entrada, almuerzo, regreso, salida) se sugiere según el último ponche, y la persona lo puede corregir con un toque durante 60 s.
 - Un ponche del mismo empleado dentro de 2 minutos se rechaza como duplicado (`companies.duplicate_window_min`).

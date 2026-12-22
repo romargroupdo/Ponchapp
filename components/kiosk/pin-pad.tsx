@@ -50,9 +50,9 @@ export function PinPad({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const key = "flex h-16 items-center justify-center rounded-2xl bg-brand-card-hover text-2xl font-black transition active:scale-95 disabled:opacity-40 sm:h-[4.5rem]";
+  const key = "flex h-16 items-center justify-center rounded-2xl bg-brand-card-hover text-2xl font-black transition active:scale-95 disabled:opacity-40 tall:h-[4.5rem] short:h-14";
   return (
-    <div className="grid grid-cols-3 gap-3" role="group" aria-label="Teclado numérico">
+    <div className="grid grid-cols-3 gap-3 short:gap-2" role="group" aria-label="Teclado numérico">
       {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
         <button key={d} type="button" className={key} onClick={() => press(d)} disabled={disabled}>
           {d}

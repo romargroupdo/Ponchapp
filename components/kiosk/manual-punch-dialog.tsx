@@ -50,7 +50,9 @@ export function ManualPunchDialog({ open, onOpenChange, onSubmit }: { open: bool
         onOpenChange(v);
       }}
     >
-      <DialogContent className="max-w-md rounded-3xl bg-brand-card p-6 sm:max-w-md">
+      <DialogContent className="max-h-[calc(100dvh-1rem)] max-w-md overflow-y-auto rounded-3xl bg-brand-card p-6 sm:max-w-md short:max-w-3xl short:grid-cols-2 short:items-center short:p-4 short:pr-14">
+        {/* Con la pantalla baja, el teclado va al lado */}
+        <div className="grid gap-4">
         <DialogHeader className="space-y-2 text-left">
           <BadgeLabel badge={step === "cedula" ? "1 / 2" : "2 / 2"}>{step === "cedula" ? "TU CÉDULA" : "TU PIN"}</BadgeLabel>
           <DialogTitle className="text-2xl font-black">{step === "cedula" ? "Escribe tu cédula" : "Escribe tu PIN"}</DialogTitle>
@@ -72,6 +74,8 @@ export function ManualPunchDialog({ open, onOpenChange, onSubmit }: { open: bool
           <p className="text-center text-sm font-bold text-status-absent">Esa cédula no es válida. Revísala.</p>
         )}
         {error && <p className="text-center text-sm font-bold text-status-absent">{error}</p>}
+
+        </div>
 
         {step === "cedula" ? (
           <PinPad value={cedula} onChange={setCedula} maxLength={11} enterLabel="Seguir" enterDisabled={!cedulaValid} onEnter={() => setStep("pin")} />

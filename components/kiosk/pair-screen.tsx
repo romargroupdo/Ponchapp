@@ -39,9 +39,9 @@ export function PairScreen() {
   };
 
   return (
-    <main className="grid min-h-dvh place-items-center p-6">
-      <div className="w-full max-w-lg space-y-8">
-        <div className="space-y-5 text-center">
+    <main className="kiosk-safe grid min-h-dvh place-items-center">
+      <div className="w-full max-w-lg space-y-5 short:grid short:max-w-4xl short:grid-cols-2 short:items-center short:gap-6 short:space-y-0 tall:space-y-8">
+        <div className="space-y-3 text-center tall:space-y-5">
           <div className="flex justify-center">
             <Logo size="lg" />
           </div>
@@ -56,8 +56,8 @@ export function PairScreen() {
           </p>
         </div>
         <Card className="rounded-3xl">
-          <CardContent className="p-6 sm:p-8">
-            <form onSubmit={submit} className="space-y-5">
+          <CardContent className="p-5 short:p-2 tall:p-8">
+            <form onSubmit={submit} className="space-y-4 short:space-y-2">
               <div className="space-y-2">
                 <Label htmlFor="code" className="label-caps">
                   Código del kiosco
@@ -70,7 +70,7 @@ export function PairScreen() {
                   autoComplete="off"
                   autoCapitalize="characters"
                   placeholder="ABCD2345"
-                  className="h-16 text-center text-2xl font-black tracking-[0.3em]"
+                  className="h-14 text-center short:h-11 tall:h-16 text-2xl font-black tracking-[0.3em]"
                 />
               </div>
               <div className="space-y-2">
@@ -85,7 +85,7 @@ export function PairScreen() {
                   inputMode="numeric"
                   maxLength={8}
                   autoComplete="off"
-                  className="h-16 text-center text-2xl font-black tracking-[0.3em]"
+                  className="h-14 text-center short:h-11 tall:h-16 text-2xl font-black tracking-[0.3em]"
                 />
               </div>
               {error && <p className="text-center text-sm font-bold text-status-absent">{error}</p>}

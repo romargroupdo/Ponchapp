@@ -1,9 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { TEMP_SESSION_COOKIE } from "@/lib/supabase/remember";
 import { fromDb, fromZod, formToObject, type ActionState } from "@/lib/actions";
 import { onboardingSchema } from "@/lib/validators";
 
@@ -11,11 +12,16 @@ const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email("Correo inválido"),
   password: z.string().min(1, "Escribe tu contraseña"),
   next: z.string().optional(),
+  remember: z.string().optional(),
 });
 
 export async function signIn(_prev: ActionState<unknown>, fd: FormData): Promise<ActionState<unknown>> {
   const parsed = loginSchema.safeParse(formToObject(fd));
   if (!parsed.success) return fromZod(parsed.error);
+  // Antes de entrar: las cookies de la sesión se escriben según esta marca
+  const cookieStore = await cookies();
+  if (parsed.data.remember) cookieStore.delete(TEMP_SESSION_COOKIE);
+  else cookieStore.set(TEMP_SESSION_COOKIE, "1", { path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" });
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({
     email: parsed.data.email,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Menu } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Logo } from "@/components/brand/logo";
 import { SidebarNav } from "./sidebar-nav";
 import type { AppRole } from "@/lib/auth/roles";
 
-export function MobileNav({ role }: { role: AppRole }) {
+export function MobileNav({ role, footer }: { role: AppRole; footer?: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -17,11 +17,14 @@ export function MobileNav({ role }: { role: AppRole }) {
           <Menu className="size-6" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="w-72 bg-sidebar p-5">
-        <SheetTitle className="mb-6">
+      <SheetContent side="left" className="flex w-72 flex-col gap-6 bg-sidebar p-5">
+        <SheetTitle>
           <Logo size="sm" />
         </SheetTitle>
-        <SidebarNav role={role} onNavigate={() => setOpen(false)} />
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <SidebarNav role={role} onNavigate={() => setOpen(false)} />
+        </div>
+        {footer}
       </SheetContent>
     </Sheet>
   );

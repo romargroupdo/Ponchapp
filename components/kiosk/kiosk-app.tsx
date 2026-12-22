@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, CameraOff, CheckCircle2, Clock, Eye, KeyRound, Loader2, LogOut, MoveHorizontal, RotateCcw, UserX, WifiOff } from "lucide-react";
+import { AlertTriangle, CameraOff, CheckCircle2, Clock, CloudUpload, Eye, KeyRound, Loader2, LogOut, MoveHorizontal, RotateCcw, UserX, WifiOff } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { BadgeLabel, PillTitle } from "@/components/brand/typography";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { CHALLENGE_PROMPTS, eyeOpenness, initLiveness, pickChallenge, stepLivene
 import { PUNCH_TYPES, PUNCH_TYPE_LABEL, PUNCH_TYPE_SHORT, PUNCH_TYPE_TONE, type PunchType } from "@/lib/kiosk/labels";
 import { playError, playSuccess, playWarning, unlockAudio } from "@/lib/kiosk/feedback";
 import { formatInTz, initials } from "@/lib/format";
+import { bumpAttempts, countQueued, enqueuePunch, isNetworkError, listQueued, removeQueued, syncOutcome, type QueuedPunch } from "@/lib/kiosk/offline-queue";
 import { cn } from "@/lib/utils";
 import { ManualPunchDialog } from "./manual-punch-dialog";
 import { ExitDialog } from "./exit-dialog";
@@ -25,6 +26,7 @@ type Result =
   | { kind: "ok"; employee: Employee; punch: { id: string; type: PunchType; punchedAt: string; needsReview: boolean } }
   | { kind: "duplicate"; employee: Employee; lastType: PunchType; lastAt: string }
   | { kind: "no_match" | "ambiguous" | "spoof" | "timeout" }
+  | { kind: "queued"; capturedAt: string }
   | { kind: "error"; message: string };
 
 type Mode = "loading" | "scanning" | "challenge" | "verifying" | "result" | "paused";
@@ -39,7 +41,11 @@ type ApiResponse =
 const READY_FRAMES = 3;
 /** Cuadros seguidos sin rostro durante el reto antes de cancelarlo */
 const LOST_FRAMES = 6;
-const RESULT_MS: Record<Result["kind"], number> = { ok: 6000, duplicate: 4500, no_match: 9000, ambiguous: 9000, spoof: 7000, timeout: 4000, error: 6000 };
+const RESULT_MS: Record<Result["kind"], number> = { ok: 6000, duplicate: 4500, no_match: 9000, ambiguous: 9000, spoof: 7000, timeout: 4000, queued: 5000, error: 6000 };
+/** Tiempo máximo de espera del servidor antes de tratar el ponche como "sin conexión" */
+const PUNCH_TIMEOUT_MS = 10_000;
+/** Cada cuánto se intenta vaciar la cola sin conexión */
+const SYNC_EVERY_MS = 30_000;
 
 /** Cuadros donde no importa la pose (durante el giro de cabeza): solo calidad básica */
 const POSE_INSENSITIVE: QualityIssue[] = ["wrong_pose", "no_embedding"];
@@ -60,7 +66,10 @@ function toResult(data: ApiResponse): Result {
 
 export function KioskApp({ device }: { device: KioskDeviceInfo }) {
   const { videoRef, status: camStatus, retry } = useCamera({ width: 960, height: 720 });
-  const { now, online } = useServerClock();
+  const { now, online, serverNow, markOffline } = useServerClock();
+  const [pending, setPending] = useState(0);
+  const [lastSync, setLastSync] = useState<number | null>(null);
+  const syncing = useRef(false);
   const [mode, setModeState] = useState<Mode>("loading");
   const [challenge, setChallenge] = useState<LivenessChallenge | null>(null);
   const [issue, setIssue] = useState<QualityIssue | null>("no_face");
@@ -96,7 +105,7 @@ export function KioskApp({ device }: { device: KioskDeviceInfo }) {
     (r: Result) => {
       setResult(r);
       setMode("result");
-      if (r.kind === "ok") playSuccess();
+      if (r.kind === "ok" || r.kind === "queued") playSuccess();
       else if (r.kind === "duplicate") playWarning();
       else playError();
       clearTimeout(resultTimer.current);
@@ -115,7 +124,12 @@ export function KioskApp({ device }: { device: KioskDeviceInfo }) {
   );
 
   const post = useCallback(async (url: string, body: unknown): Promise<ApiResponse> => {
-    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(PUNCH_TIMEOUT_MS),
+    });
     if (res.status === 401) {
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       // Dispositivo revocado → volver a la pantalla de vinculación
@@ -123,6 +137,107 @@ export function KioskApp({ device }: { device: KioskDeviceInfo }) {
       return { status: "error", error: data.error ?? "No autorizado" };
     }
     return (await res.json()) as ApiResponse;
+  }, []);
+
+  const refreshPending = useCallback(async () => {
+    try {
+      setPending(await countQueued());
+    } catch {
+      // IndexedDB no disponible (modo privado): el kiosco sigue funcionando en línea
+    }
+  }, []);
+
+  /** Guarda el ponche en la cola local cuando no hay conexión con el servidor */
+  const queuePunch = useCallback(
+    async (p: Omit<QueuedPunch, "attempts">): Promise<Result> => {
+      try {
+        await enqueuePunch(p);
+        markOffline();
+        void refreshPending();
+        return { kind: "queued", capturedAt: p.capturedAt };
+      } catch {
+        return { kind: "error", message: "Sin conexión y no se pudo guardar el ponche en este equipo. Avisa a tu supervisor." };
+      }
+    },
+    [markOffline, refreshPending],
+  );
+
+  /** Envía los ponches guardados sin conexión, del más viejo al más nuevo */
+  const syncQueue = useCallback(async () => {
+    if (syncing.current) return;
+    if (!navigator.onLine) {
+      void refreshPending();
+      return;
+    }
+    syncing.current = true;
+    let sent = 0;
+    try {
+      for (const item of await listQueued()) {
+        let outcome: ReturnType<typeof syncOutcome>;
+        try {
+          const res = await fetch("/api/kiosk/punch", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              clientUuid: item.clientUuid,
+              embedding: item.embedding,
+              liveness: item.liveness,
+              evidence: item.evidence,
+              offline: { capturedAt: item.capturedAt },
+            }),
+            signal: AbortSignal.timeout(15_000),
+          });
+          outcome = syncOutcome(res.status, (await res.json().catch(() => null)) as { status?: string } | null);
+        } catch {
+          outcome = "retry";
+        }
+        if (outcome === "done") {
+          await removeQueued(item.clientUuid);
+          sent += 1;
+        } else {
+          // Se respeta el orden: si uno falla, los siguientes esperan al próximo intento
+          if (outcome === "retry") await bumpAttempts(item);
+          break;
+        }
+      }
+    } catch {
+      // IndexedDB no disponible
+    } finally {
+      syncing.current = false;
+      void refreshPending();
+      if (sent > 0) setLastSync(sent);
+    }
+  }, [refreshPending]);
+
+  // Vaciar la cola al abrir, al volver la conexión y cada 30 s. La cola vive en IndexedDB
+  // (un sistema externo): se lee fuera del render, en un turno aparte.
+  useEffect(() => {
+    const first = setTimeout(() => void syncQueue(), 0);
+    const t = setInterval(() => void syncQueue(), SYNC_EVERY_MS);
+    const onOnline = () => void syncQueue();
+    window.addEventListener("online", onOnline);
+    return () => {
+      clearTimeout(first);
+      clearInterval(t);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [syncQueue]);
+  useEffect(() => {
+    if (!online) return;
+    const t = setTimeout(() => void syncQueue(), 0);
+    return () => clearTimeout(t);
+  }, [online, syncQueue]);
+  useEffect(() => {
+    if (lastSync === null) return;
+    const t = setTimeout(() => setLastSync(null), 10_000);
+    return () => clearTimeout(t);
+  }, [lastSync]);
+
+  // Service Worker: deja el kiosco y los modelos en caché para abrir sin conexión.
+  // Solo en producción: en desarrollo serviría código viejo.
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => undefined);
   }, []);
 
   // Pantalla siempre encendida mientras el kiosco está abierto
@@ -179,16 +294,23 @@ export function KioskApp({ device }: { device: KioskDeviceInfo }) {
       const lv = L.liveness;
       if (!best || !lv || lv.phase !== "passed") return;
       setMode("verifying");
+      const punch = {
+        clientUuid: crypto.randomUUID(),
+        embedding: best.embedding,
+        liveness: { method: lv.challenge === "blink" ? ("blink" as const) : ("head_turn" as const), score: lv.score ?? 0.5 },
+        evidence: best.thumb ?? undefined,
+      };
+      // La hora del ponche es la del momento en que se tomó, no la del envío
+      const capturedAt = serverNow().toISOString();
+      if (!navigator.onLine) {
+        showResult(await queuePunch({ ...punch, capturedAt }));
+        return;
+      }
       try {
-        const data = await post("/api/kiosk/punch", {
-          clientUuid: crypto.randomUUID(),
-          embedding: best.embedding,
-          liveness: { method: lv.challenge === "blink" ? "blink" : "head_turn", score: lv.score ?? 0.5 },
-          evidence: best.thumb ?? undefined,
-        });
-        showResult(toResult(data));
-      } catch {
-        showResult({ kind: "error", message: "Sin conexión con el servidor. Intenta de nuevo o avisa a tu supervisor." });
+        showResult(toResult(await post("/api/kiosk/punch", punch)));
+      } catch (e) {
+        if (isNetworkError(e)) showResult(await queuePunch({ ...punch, capturedAt }));
+        else showResult({ kind: "error", message: "El servidor no respondió bien. Intenta de nuevo o avisa a tu supervisor." });
       }
     }
 
@@ -286,7 +408,7 @@ export function KioskApp({ device }: { device: KioskDeviceInfo }) {
       active = false;
       clearTimeout(timer);
     };
-  }, [camStatus, videoRef, post, resetScan, setMode, showResult]);
+  }, [camStatus, videoRef, post, resetScan, setMode, showResult, serverNow, queuePunch]);
 
   useEffect(() => () => clearTimeout(resultTimer.current), []);
 
@@ -443,6 +565,16 @@ export function KioskApp({ device }: { device: KioskDeviceInfo }) {
               <p className="truncate">{device.name} · {device.companyName}</p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
+              {pending > 0 && (
+                <span className="flex items-center gap-1 rounded-full bg-brand-yellow/15 px-3 py-1 text-xs font-black text-brand-yellow" title="Se envían solos al volver la conexión">
+                  <CloudUpload className="size-3.5" /> {pending} por enviar
+                </span>
+              )}
+              {lastSync !== null && pending === 0 && (
+                <span className="flex items-center gap-1 rounded-full bg-status-present/15 px-3 py-1 text-xs font-black text-status-present">
+                  <CheckCircle2 className="size-3.5" /> {lastSync} enviado{lastSync === 1 ? "" : "s"}
+                </span>
+              )}
               {!online && (
                 <span className="flex items-center gap-1 rounded-full bg-status-absent/15 px-3 py-1 text-xs font-black text-status-absent">
                   <WifiOff className="size-3.5" /> Sin conexión
@@ -527,6 +659,22 @@ function ResultOverlay({
                 </div>
               </div>
             )}
+            <Button size="lg" variant="ghost" onClick={onDismiss}>
+              Listo
+            </Button>
+          </>
+        )}
+
+        {result.kind === "queued" && (
+          <>
+            <WifiOff className="mx-auto size-24 text-brand-yellow" />
+            <div className="space-y-3">
+              <p className="text-4xl font-black">Ponche guardado</p>
+              <p className="flex items-center justify-center gap-3 text-2xl font-black text-brand-yellow">
+                <Clock className="size-7" /> {formatInTz(result.capturedAt, "h:mm a")}
+              </p>
+              <p className="text-lg text-brand-muted">Sin conexión. Se confirmará solo cuando vuelva el internet; no tienes que ponchar otra vez.</p>
+            </div>
             <Button size="lg" variant="ghost" onClick={onDismiss}>
               Listo
             </Button>

@@ -31,4 +31,4 @@ export const NAV: NavItem[] = [
   { href: "/configuracion", label: "Configuración", icon: Settings, roles: ["admin"], phase: 1 },
 ];
 
-export const CURRENT_PHASE = 5;
+export const CURRENT_PHASE = 6;

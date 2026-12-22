@@ -454,3 +454,12 @@ Las migraciones y el seed (10 empleados ficticios) crecen fase por fase; el READ
 - **Volante compartible:** enlace firmado con HMAC (`PAYSLIP_LINK_SECRET`) válido 72 horas, sin guardar nada en la base de datos.
 - **Corrección en reglas laborales:** guardar sin cambios ya no recalcula la asistencia. Antes, `jsonb` reordenaba las claves y la comparación siempre veía un cambio. Cambiar solo las reglas de nómina tampoco recalcula la asistencia.
 - **Dependencias:** se usa `write-excel-file` en lugar de `exceljs`, porque `exceljs` arrastra una vulnerabilidad alta (`unzipper`). `npm audit --omit=dev` queda en 0.
+
+## 15. Cambios respecto al plan original (Fase 6)
+
+- **Migraciones `0011_realtime` y `0012_face_similarity_null`.** La primera agrega `punches` y `attendance_days` a la publicación de Realtime. La segunda corrige un error de la Fase 2: `face_similarity(null)` devolvía 1, así que con un solo candidato el "segundo" contaba como idéntico y el ponche salía ambiguo.
+- **Tiempo real:** en lugar de un dashboard nuevo con su propio estado, la página Hoy se refresca (`router.refresh()`, con espera de 1.5 s) cuando llega un cambio. El cliente pasa el token de la sesión a Realtime antes de suscribirse; sin eso RLS bloquea los eventos.
+- **Reportes:** cuatro reportes fijos (asistencia, ponches, producción, costo de nómina) en vez de un generador libre. Hasta 5,000 filas. Excel con `write-excel-file` (horas en decimal) y PDF con `@react-pdf/renderer`.
+- **Service Worker escrito a mano** (`public/sw.js`, sin Serwist): caché primero para modelos y estáticos, red primero para `/kiosco`. Se registra solo en producción.
+- **Dos manifiestos:** `app/manifest.ts` para el panel y `/kiosco/manifest.webmanifest` para el kiosco (abre en `/kiosco`, pantalla completa).
+- **Cola sin conexión en IndexedDB** sin dependencias (`lib/kiosk/offline-queue.ts`), máximo 2,000 ponches. Se envían en orden; si uno falla por red, los demás esperan.

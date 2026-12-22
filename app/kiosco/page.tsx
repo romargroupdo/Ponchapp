@@ -3,7 +3,12 @@ import { getKioskDevice } from "@/lib/kiosk/session";
 import { KioskApp } from "@/components/kiosk/kiosk-app";
 import { PairScreen } from "@/components/kiosk/pair-screen";
 
-export const metadata: Metadata = { title: "Kiosco", robots: { index: false } };
+export const metadata: Metadata = {
+  title: "Kiosco",
+  robots: { index: false },
+  manifest: "/kiosco/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Kiosco", statusBarStyle: "black-translucent" },
+};
 export const viewport: Viewport = { themeColor: "#1B2440", userScalable: false };
 
 export default async function KioskPage() {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, Fingerprint, LogIn, MapPin, UserPlus, Users } from "lucide-react";
+import { AlertTriangle, ArrowRight, Fingerprint, KeyRound, LogIn, MapPin, ScanFace, UserCog, UserPlus, Users, WifiOff } from "lucide-react";
 import { requireStaff } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/brand/typography";
@@ -8,6 +8,12 @@ import { ensureAttendance } from "@/lib/attendance/fresh";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { dayRangeUtc, formatInTz, todayInTz } from "@/lib/format";
+import { LiveRefresh } from "@/components/panel/live-refresh";
+import { PUNCH_SOURCE_LABEL, PUNCH_TYPE_SHORT, PUNCH_TYPE_TONE, type PunchType } from "@/lib/kiosk/labels";
+import { cn } from "@/lib/utils";
+
+const SOURCE_ICON = { face: ScanFace, manual_pin: KeyRound, supervisor: UserCog, offline_sync: WifiOff } as const;
+const FEED_SIZE = 8;
 
 export default async function DashboardPage() {
   const ctx = await requireStaff();
@@ -25,7 +31,7 @@ export default async function DashboardPage() {
   const { from, to } = dayRangeUtc(todayDate);
   let todayQuery = supabase
     .from("punches")
-    .select("employee_id, type, punched_at")
+    .select("id, employee_id, type, punched_at, source, needs_review, employee:employees!inner(first_name, last_name, code)")
     .eq("company_id", ctx.company.id)
     .eq("voided", false)
     .gte("punched_at", from)
@@ -64,6 +70,7 @@ export default async function DashboardPage() {
   const last = new Map<string, string>();
   for (const p of todayPunches ?? []) last.set(p.employee_id, p.type);
   const insideNow = [...last.values()].filter((t) => t === "in" || t === "lunch_in").length;
+  const feed = [...(todayPunches ?? [])].reverse().slice(0, FEED_SIZE);
 
   const ids = (employees ?? []).map((e) => e.id);
   const { data: bio } = ids.length
@@ -91,11 +98,14 @@ export default async function DashboardPage() {
         pill="de un vistazo."
         description="Ponches, tardanzas y ausencias de hoy, según el turno de cada empleado."
         actions={
-          <Button asChild size="lg">
-            <Link href="/empleados/nuevo">
-              <UserPlus /> Nuevo empleado
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <LiveRefresh companyId={ctx.company.id} />
+            <Button asChild size="lg">
+              <Link href="/empleados/nuevo">
+                <UserPlus /> Nuevo empleado
+              </Link>
+            </Button>
+          </div>
         }
       />
 
@@ -177,6 +187,41 @@ export default async function DashboardPage() {
           ))}
         </div>
       )}
+
+      <div className="mt-6 flex items-center justify-between gap-3">
+        <h2 className="font-heading text-xl font-black">Últimos ponches</h2>
+        <Button asChild variant="ghost" size="sm">
+          <Link href="/ponches">
+            Ver todos <ArrowRight />
+          </Link>
+        </Button>
+      </div>
+      <Card className="mt-3 rounded-3xl">
+        <CardContent className="divide-y divide-brand-line p-0">
+          {feed.map((p) => {
+            const Icon = SOURCE_ICON[p.source];
+            const type = p.type as PunchType;
+            return (
+              <div key={p.id} className="flex items-center gap-4 px-5 py-3">
+                <span className="w-20 shrink-0 font-heading text-lg font-black tabular-nums">{formatInTz(p.punched_at, "h:mm a")}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-bold">
+                    {p.employee.first_name} {p.employee.last_name} <span className="text-xs text-brand-muted">{p.employee.code}</span>
+                  </p>
+                  <p className="flex items-center gap-1.5 text-xs text-brand-muted">
+                    <Icon className="size-3.5" /> {PUNCH_SOURCE_LABEL[p.source]}
+                    {p.needs_review && <span className="font-bold text-status-absent">· para revisar</span>}
+                  </p>
+                </div>
+                <span className={cn("shrink-0 rounded-full px-3 py-1 text-xs font-black", PUNCH_TYPE_TONE[type].bg, PUNCH_TYPE_TONE[type].text)}>
+                  {PUNCH_TYPE_SHORT[type]}
+                </span>
+              </div>
+            );
+          })}
+          {feed.length === 0 && <p className="p-6 text-sm text-brand-muted">Todavía nadie ha ponchado hoy. Los ponches aparecen aquí al instante.</p>}
+        </CardContent>
+      </Card>
     </>
   );
 }

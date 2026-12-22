@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type KioskStatus = {
   status: "ok";
@@ -12,6 +12,8 @@ export type KioskStatus = {
  * Reloj del kiosco alineado con la hora del servidor (la hora oficial del ponche) y
  * latido periódico. Si el servidor dice que el dispositivo ya no está vinculado, recarga.
  */
+const OFFSET_KEY = "ponchapp-clock-offset";
+
 export function useServerClock(intervalMs = 60_000) {
   const offset = useRef(0);
   const [now, setNow] = useState<Date | null>(null);
@@ -19,6 +21,9 @@ export function useServerClock(intervalMs = 60_000) {
 
   useEffect(() => {
     let alive = true;
+    // Si el kiosco se recarga sin conexión, usar el último desfase medido (no el reloj crudo)
+    const saved = Number(localStorage.getItem(OFFSET_KEY));
+    if (Number.isFinite(saved)) offset.current = saved;
     async function beat() {
       const t0 = Date.now();
       try {
@@ -30,6 +35,7 @@ export function useServerClock(intervalMs = 60_000) {
         const data = (await res.json()) as KioskStatus;
         const t1 = Date.now();
         offset.current = Date.parse(data.serverTime) - (t0 + t1) / 2;
+        localStorage.setItem(OFFSET_KEY, String(Math.round(offset.current)));
         if (alive) setOnline(true);
       } catch {
         if (alive) setOnline(false);
@@ -51,5 +57,10 @@ export function useServerClock(intervalMs = 60_000) {
     };
   }, [intervalMs]);
 
-  return { now, online };
+  /** Hora actual del servidor (reloj del dispositivo corregido con el último desfase medido) */
+  const serverNow = useCallback(() => new Date(Date.now() + offset.current), []);
+  /** Un envío falló por falta de red: mostrarlo ya, sin esperar al próximo latido */
+  const markOffline = useCallback(() => setOnline(false), []);
+
+  return { now, online, serverNow, markOffline };
 }

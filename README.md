@@ -14,7 +14,7 @@ República Dominicana · DOP (RD$) · America/Santo_Domingo · interfaz en espa�
 | 3 | Turnos, permisos, feriados, reglas laborales y cálculo de horas | ✅ |
 | 4 | Productividad: catálogo, registro manual, importación CSV, metas y bonos | ✅ |
 | 5 | Nómina, préstamos y avances, volantes PDF y exportaciones | ✅ |
-| 6 | Dashboard en tiempo real, reportes y modo offline | Pendiente |
+| 6 | Dashboard en tiempo real, reportes, modo offline y PWA instalable | ✅ |
 
 ## Stack
 
@@ -83,7 +83,7 @@ Los correos de invitación y recuperación en local llegan a Mailpit: http://loc
 
 ## Base de datos
 
-- Migraciones versionadas en `supabase/migrations/` (`0001_…` a `0006_…` en la Fase 1; `0007_devices_punches` en la Fase 2; `0008_schedules_attendance` en la Fase 3; `0009_production` en la Fase 4; `0010_payroll` en la Fase 5).
+- Migraciones versionadas en `supabase/migrations/` (`0001_…` a `0006_…` en la Fase 1; `0007_devices_punches` en la Fase 2; `0008_schedules_attendance` en la Fase 3; `0009_production` en la Fase 4; `0010_payroll` en la Fase 5; `0011_realtime` y `0012_face_similarity_null` en la Fase 6).
 - Seed con 2 empresas, 3 sucursales, 10 empleados ficticios, 4 turnos y una semana completa de ponches de ejemplo (la última semana de lunes a sábado ya pasada, con tardanza, horas extra, ausencia, licencia, turno nocturno y un día incompleto) en `supabase/seed.sql`. También trae 6 productos (uno inactivo), 4 metas (por departamento, general, personal y de la panadería) y dos semanas de producción de lunes a viernes.
 - RLS activo en todas las tablas. Resumen de permisos en [docs/PLAN.md §1.10](docs/PLAN.md).
 - `face_embeddings` y `employee_credentials` no tienen políticas para usuarios: solo se accede por funciones `SECURITY DEFINER` (enrolar, borrar, estado) o con la llave secreta del servidor. Los vectores nunca se envían al navegador.
@@ -106,7 +106,18 @@ Cómo se poncha:
 
 En el panel, **Ponches** muestra los ponches por día y los pendientes de revisión. Desde ahí se ve la evidencia, se marca un ponche como revisado, se corrige la hora o el tipo, se anula o se agrega un ponche manual. Todo exige motivo y queda en la auditoría.
 
-> El modo sin conexión (cola en IndexedDB) y la PWA instalable son de la Fase 6. El servidor ya acepta ponches `offline_sync` idempotentes por `client_uuid`.
+### Sin conexión
+
+- Si no hay internet (o el servidor no responde en 10 s), el kiosco reconoce el rostro igual, guarda el ponche en IndexedDB con la hora del servidor (reloj del equipo corregido con el último desfase medido) y muestra **"Ponche guardado"**, sin nombre.
+- Abajo se ve **"N por enviar"**. Al volver la conexión (y cada 30 s) los envía en orden con `offline.capturedAt`; el servidor identifica a la persona en ese momento. `client_uuid` evita duplicados.
+- Los ponches sincronizados quedan como `offline_sync` y **para revisión**. Los de más de 7 días se rechazan.
+- La PWA del kiosco (`/kiosco/manifest.webmanifest`) se instala en la tableta y abre directo en el kiosco a pantalla completa. El Service Worker (`public/sw.js`, solo en producción) guarda los modelos, los archivos estáticos y la página del kiosco para abrir sin conexión; nunca guarda APIs ni el panel.
+- El kiosco necesita conectarse una vez después de instalarse para dejar todo en caché.
+
+## Dashboard y reportes
+
+- **Hoy** se actualiza solo (Supabase Realtime sobre `punches` y `attendance_days`, filtrado por empresa y protegido por RLS). Muestra "EN VIVO" y los últimos ponches del día.
+- **Reportes** (`/reportes`): asistencia, ponches, producción y costo de nómina (solo admin), con vista previa y exportación a **Excel** y **PDF**. Rango máximo de 93 días (nómina 366). El supervisor solo ve sus sucursales y nunca montos.
 
 ## Horarios y asistencia
 

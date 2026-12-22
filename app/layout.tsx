@@ -14,6 +14,8 @@ export const metadata: Metadata = {
   title: { default: "PonchApp", template: "%s · PonchApp" },
   description: "Asistencia con reconocimiento facial y nómina por horas y productividad.",
   applicationName: "PonchApp",
+  appleWebApp: { capable: true, title: "PonchApp", statusBarStyle: "black-translucent" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {

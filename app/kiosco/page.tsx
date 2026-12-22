@@ -1,0 +1,13 @@
+import type { Metadata, Viewport } from "next";
+import { getKioskDevice } from "@/lib/kiosk/session";
+import { KioskApp } from "@/components/kiosk/kiosk-app";
+import { PairScreen } from "@/components/kiosk/pair-screen";
+
+export const metadata: Metadata = { title: "Kiosco", robots: { index: false } };
+export const viewport: Viewport = { themeColor: "#1B2440", userScalable: false };
+
+export default async function KioskPage() {
+  const device = await getKioskDevice();
+  if (!device) return <PairScreen />;
+  return <KioskApp device={{ name: device.name, companyName: device.companyName, branchName: device.branchName }} />;
+}

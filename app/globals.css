@@ -1,26 +1,169 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@config "../tailwind.config.mts";
+
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-nunito);
+  --font-mono: ui-monospace, monospace;
+  --font-heading: var(--font-nunito);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* =========================================================================
+   PonchApp — Identidad visual
+   Los colores de marca viven aquí como variables CSS (fuente de verdad) y se
+   exponen a Tailwind en tailwind.config.mts (brand-*, status-*) y como las
+   variables semánticas de shadcn/ui (--background, --primary, ...).
+   Cambia un color aquí y cambia en toda la app.
+   ========================================================================= */
+:root {
+  /* Marca */
+  --brand-navy: #1B2440;
+  --brand-card: #243056;
+  --brand-card-hover: #2C3A66;
+  --brand-yellow: #FFD43B;
+  --brand-text: #FFFFFF;
+  --brand-muted: #B8C0E0;
+  --brand-label: #A5B4FC;
+  --brand-line: #34427A;
+
+  /* Estados de asistencia */
+  --status-present: #4ADE80;
+  --status-late: #FFD43B;
+  --status-absent: #F87171;
+  --status-excused: #60A5FA;
+
+  /* shadcn/ui (tema oscuro principal) */
+  --background: var(--brand-navy);
+  --foreground: var(--brand-text);
+  --card: var(--brand-card);
+  --card-foreground: var(--brand-text);
+  --popover: var(--brand-card);
+  --popover-foreground: var(--brand-text);
+  --primary: var(--brand-yellow);
+  --primary-foreground: var(--brand-navy);
+  --secondary: var(--brand-card-hover);
+  --secondary-foreground: var(--brand-text);
+  --muted: var(--brand-card);
+  --muted-foreground: var(--brand-muted);
+  --accent: var(--brand-card-hover);
+  --accent-foreground: var(--brand-text);
+  --destructive: var(--status-absent);
+  --border: var(--brand-line);
+  --input: var(--brand-line);
+  --ring: var(--brand-yellow);
+  --chart-1: var(--brand-yellow);
+  --chart-2: var(--brand-label);
+  --chart-3: var(--status-present);
+  --chart-4: var(--status-excused);
+  --chart-5: var(--status-absent);
+  --radius: 0.875rem;
+  --sidebar: #172036;
+  --sidebar-foreground: var(--brand-text);
+  --sidebar-primary: var(--brand-yellow);
+  --sidebar-primary-foreground: var(--brand-navy);
+  --sidebar-accent: var(--brand-card);
+  --sidebar-accent-foreground: var(--brand-text);
+  --sidebar-border: var(--brand-line);
+  --sidebar-ring: var(--brand-yellow);
+}
+
+/* Modo claro opcional: conserva amarillo y marino como colores de marca. */
+.light {
+  --background: #F5F7FF;
+  --foreground: var(--brand-navy);
+  --card: #FFFFFF;
+  --card-foreground: var(--brand-navy);
+  --popover: #FFFFFF;
+  --popover-foreground: var(--brand-navy);
+  --secondary: #E6EAF8;
+  --secondary-foreground: var(--brand-navy);
+  --muted: #E6EAF8;
+  --muted-foreground: #4B5579;
+  --accent: #E6EAF8;
+  --accent-foreground: var(--brand-navy);
+  --border: #D5DBF0;
+  --input: #D5DBF0;
+  --sidebar: var(--brand-navy);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled), [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  html {
+    @apply font-sans;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--brand-muted);
+    opacity: 0.5;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  /* Label pequeño en mayúsculas con espaciado amplio (periwinkle) */
+  .label-caps {
+    @apply text-xs font-extrabold uppercase tracking-[0.18em] text-brand-label;
+  }
+  /* Título grande y pesado */
+  .title-heavy {
+    @apply font-heading font-black tracking-tight text-foreground leading-[1.05];
+  }
+  /* Píldora amarilla para la frase clave del título */
+  .title-pill {
+    @apply inline-block rounded-2xl bg-brand-yellow px-[0.35em] pb-[0.08em] text-brand-navy;
+  }
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--brand-yellow);
 }

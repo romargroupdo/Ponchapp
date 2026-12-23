@@ -5,6 +5,7 @@ import { MoreHorizontal, Pencil, Plus, Power, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Field, NativeSelect, SubmitButton } from "@/components/forms";
 import { FormDialog } from "@/components/form-dialog";
+import { askConfirm } from "@/components/confirm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -178,8 +179,8 @@ export function DeleteAssignmentButton({ id, label }: { id: string; label: strin
       size="icon-sm"
       aria-label={`Quitar ${label}`}
       disabled={pending}
-      onClick={() =>
-        confirm(`¿Quitar ${label}? Las nóminas aprobadas no cambian.`) &&
+      onClick={async () =>
+        (await askConfirm(`¿Quitar ${label}? Las nóminas aprobadas no cambian.`)) &&
         start(async () => {
           const r = await deleteEmployeeConcept(id);
           if (r?.ok) toast.success(r.message ?? "Listo");

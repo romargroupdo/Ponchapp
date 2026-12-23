@@ -11,7 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatCedula } from "@/lib/format";
+import { getPeriodHours } from "@/lib/data/period-hours";
+import { formatCedula, formatDate } from "@/lib/format";
+import { formatHours } from "@/lib/schedules";
 
 export const metadata: Metadata = { title: "Empleados" };
 
@@ -24,6 +26,7 @@ export default async function EmployeesPage({ searchParams }: PageProps<"/emplea
     listEmployees(ctx, { q: str(sp.q), branch: str(sp.sucursal), status }),
     getEmployeeFormOptions(ctx),
   ]);
+  const hours = await getPeriodHours(ctx, employees.map((e) => e.id));
 
   return (
     <>
@@ -61,6 +64,10 @@ export default async function EmployeesPage({ searchParams }: PageProps<"/emplea
         </Button>
       </form>
 
+      <p className="mb-3 text-sm text-brand-muted">
+        Horas acumuladas en {hours.periodLabel}: del {formatDate(hours.from)} al {formatDate(hours.to)}. Lo que ya se pagó en una nómina no se cuenta.
+      </p>
+
       <Card className="rounded-3xl">
         <CardContent className="p-2 sm:p-4">
           <Table>
@@ -70,7 +77,9 @@ export default async function EmployeesPage({ searchParams }: PageProps<"/emplea
                 <TableHead className="hidden md:table-cell">Cédula</TableHead>
                 <TableHead className="hidden lg:table-cell">Sucursal</TableHead>
                 <TableHead className="hidden xl:table-cell">Puesto</TableHead>
-                <TableHead>Rostro</TableHead>
+                <TableHead className="text-right">Horas</TableHead>
+                {hours.showLunch && <TableHead className="text-right">Almuerzo</TableHead>}
+                <TableHead className="hidden sm:table-cell">Rostro</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -93,9 +102,15 @@ export default async function EmployeesPage({ searchParams }: PageProps<"/emplea
                       </Link>
                     </TableCell>
                     <TableCell className="hidden font-mono text-sm md:table-cell">{formatCedula(e.cedula)}</TableCell>
-                    <TableCell className="hidden text-brand-muted lg:table-cell">{e.branch?.name}</TableCell>
+                    <TableCell className="hidden max-w-40 truncate text-brand-muted lg:table-cell">{e.branch?.name}</TableCell>
                     <TableCell className="hidden text-brand-muted xl:table-cell">{e.position?.name ?? "—"}</TableCell>
-                    <TableCell>
+                    <TableCell className="text-right font-bold whitespace-nowrap tabular-nums">{formatHours(hours.byEmployee.get(e.id)?.worked)}</TableCell>
+                    {hours.showLunch && (
+                      <TableCell className="text-right whitespace-nowrap text-brand-muted tabular-nums">
+                        {formatHours(hours.byEmployee.get(e.id)?.lunch)}
+                      </TableCell>
+                    )}
+                    <TableCell className="hidden sm:table-cell">
                       {enrolled ? (
                         <Chip tone="good">
                           <ScanFace className="size-3.5" /> Enrolado
@@ -109,7 +124,7 @@ export default async function EmployeesPage({ searchParams }: PageProps<"/emplea
               })}
               {employees.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="py-10 text-center text-brand-muted">
+                  <TableCell colSpan={7} className="py-10 text-center text-brand-muted">
                     No hay empleados con esos filtros.
                   </TableCell>
                 </TableRow>

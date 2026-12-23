@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Copy, MoreHorizontal, Plus, Power, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ActionForm, Field, NativeSelect, SubmitButton } from "@/components/forms";
+import { askConfirm } from "@/components/confirm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -136,8 +137,8 @@ export function DeviceMenu({ id, name, active }: { id: string; name: string; act
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
-            onSelect={() => {
-              if (confirm(`¿Eliminar el kiosco "${name}"? Sus ponches se conservan.`)) run(() => deleteDevice(id));
+            onSelect={async () => {
+              if ((await askConfirm(`¿Eliminar el kiosco "${name}"? Sus ponches se conservan.`))) run(() => deleteDevice(id));
             }}
           >
             <Trash2 /> Eliminar

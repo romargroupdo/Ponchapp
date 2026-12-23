@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Field, NativeSelect, SubmitButton } from "@/components/forms";
 import { FormDialog } from "@/components/form-dialog";
+import { askConfirm } from "@/components/confirm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -103,8 +104,8 @@ export function LeaveActions({ leave, employees, today }: { leave: Leave; employ
         size="icon-sm"
         aria-label="Eliminar permiso"
         disabled={pending}
-        onClick={() => {
-          if (!confirm("¿Eliminar este permiso? Esos días volverán a contar como ausencias si no hay ponches.")) return;
+        onClick={async () => {
+          if (!(await askConfirm("¿Eliminar este permiso? Esos días volverán a contar como ausencias si no hay ponches."))) return;
           start(async () => {
             const r = await deleteLeave(leave.id);
             if (r?.ok) toast.success(r.message ?? "Listo");

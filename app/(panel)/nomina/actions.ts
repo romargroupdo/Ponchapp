@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { fromDb, fromZod, formToObject, type ActionState } from "@/lib/actions";
-import { todayInTz } from "@/lib/format";
+import { formatDate, todayInTz } from "@/lib/format";
+import { isPartialPayroll, periodContaining } from "@/lib/engine/payroll";
 import { generatePayroll } from "@/lib/payroll/generate";
 import {
   employeeConceptSchema,
@@ -28,7 +29,7 @@ function refresh(runId?: string) {
 async function ownRun(runId: string) {
   const ctx = await requireAdmin();
   const supabase = await createClient();
-  const { data: run } = await supabase.from("payroll_runs").select("id, status, company_id").eq("id", runId).eq("company_id", ctx.company.id).maybeSingle();
+  const { data: run } = await supabase.from("payroll_runs").select("id, status, company_id, period_end, generated_at").eq("id", runId).eq("company_id", ctx.company.id).maybeSingle();
   return { ctx, supabase, run };
 }
 
@@ -51,11 +52,12 @@ export async function createRun(_prev: State, fd: FormData): Promise<State> {
   const parsed = payrollRunSchema.safeParse(formToObject(fd));
   if (!parsed.success) return fromZod(parsed.error);
   const r = parsed.data;
-  if (r.periodEnd > todayInTz()) {
-    return { ok: false, error: "Revisa los campos marcados.", fieldErrors: { periodEnd: ["El período todavía no termina"] } };
-  }
   const supabase = await createClient();
   const { data: company } = await supabase.from("companies").select("pay_frequency").eq("id", ctx.company.id).single();
+  // Se admite el período en curso (se calcula hasta hoy), pero no los que aún no empiezan
+  if (r.periodEnd > periodContaining(todayInTz(), company?.pay_frequency ?? "biweekly").end) {
+    return { ok: false, error: "Revisa los campos marcados.", fieldErrors: { periodEnd: ["No puede pasar del período en curso"] } };
+  }
   const { data: run, error } = await supabase
     .from("payroll_runs")
     .insert({
@@ -121,6 +123,15 @@ export async function recalculateRun(runId: string): Promise<State> {
 export async function transitionRun(runId: string, to: Status, reason?: string): Promise<State> {
   const { supabase, run } = await ownRun(runId);
   if (!run) return { ok: false, error: "Nómina no encontrada" };
+  if (to === "approved" && isPartialPayroll(run.generated_at && todayInTz(undefined, new Date(run.generated_at)), run.period_end)) {
+    return {
+      ok: false,
+      error:
+        todayInTz() < run.period_end
+          ? `El período termina el ${formatDate(run.period_end)}. Ese día, o después, recalcula la nómina y apruébala.`
+          : "La nómina se calculó antes de que terminara el período. Recalcúlala y revísala antes de aprobar.",
+    };
+  }
   const { error } = await supabase.rpc("transition_payroll", { p_run_id: runId, p_to: to, p_reason: reason ?? undefined });
   if (error) return fromDb(error);
   refresh(runId);

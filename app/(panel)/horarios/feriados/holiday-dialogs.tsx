@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Field, SubmitButton } from "@/components/forms";
 import { FormDialog } from "@/components/form-dialog";
+import { askConfirm } from "@/components/confirm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { deleteHoliday, saveHoliday } from "../actions";
@@ -70,8 +71,8 @@ export function HolidayActions({ holiday }: { holiday: Holiday }) {
         size="icon-sm"
         aria-label="Eliminar feriado"
         disabled={pending}
-        onClick={() => {
-          if (!confirm(`¿Eliminar "${holiday.name}"?`)) return;
+        onClick={async () => {
+          if (!(await askConfirm(`¿Eliminar "${holiday.name}"?`))) return;
           start(async () => {
             const r = await deleteHoliday(holiday.id);
             if (r?.ok) toast.success(r.message ?? "Listo");

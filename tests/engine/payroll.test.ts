@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { annualIsr, computePayroll, lastClosedPeriod, minutesAmount, periodCap, periodContaining, periodIsr, type PayrollInput } from "@/lib/engine/payroll";
+import { annualIsr, computePayroll, isPartialPayroll, lastClosedPeriod, minutesAmount, periodCap, periodContaining, periodIsr, type PayrollInput } from "@/lib/engine/payroll";
 import { DEFAULT_RULES } from "@/lib/engine/rules";
 
 const H = 60;
@@ -135,6 +135,12 @@ describe("períodos", () => {
     expect(periodContaining("2026-02-20", "biweekly")).toEqual({ start: "2026-02-16", end: "2026-02-28" });
     expect(lastClosedPeriod("2026-12-21", "biweekly")).toEqual({ start: "2026-12-01", end: "2026-12-15" });
     expect(lastClosedPeriod("2026-12-03", "biweekly")).toEqual({ start: "2026-11-16", end: "2026-11-30" });
+  });
+  it("una nómina calculada antes del último día está incompleta", () => {
+    expect(isPartialPayroll("2026-12-23", "2026-12-31")).toBe(true);
+    expect(isPartialPayroll(null, "2026-12-31")).toBe(true);
+    expect(isPartialPayroll("2026-12-31", "2026-12-31")).toBe(false);
+    expect(isPartialPayroll("2027-01-02", "2026-12-31")).toBe(false);
   });
   it("semanas y meses", () => {
     expect(periodContaining("2026-12-23", "weekly")).toEqual({ start: "2026-12-21", end: "2026-12-27" });

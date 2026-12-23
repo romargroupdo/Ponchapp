@@ -5,6 +5,7 @@ import { MoreHorizontal, Pencil, Plus, Power, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Field, NativeSelect, SubmitButton } from "@/components/forms";
 import { FormDialog } from "@/components/form-dialog";
+import { askConfirm } from "@/components/confirm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -145,8 +146,8 @@ export function ShiftMenu({ shift }: { shift: Shift }) {
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
-            onSelect={() => {
-              if (confirm(`¿Eliminar el turno "${shift.name}"?`)) run(() => deleteShift(shift.id));
+            onSelect={async () => {
+              if ((await askConfirm(`¿Eliminar el turno "${shift.name}"?`))) run(() => deleteShift(shift.id));
             }}
           >
             <Trash2 /> Eliminar

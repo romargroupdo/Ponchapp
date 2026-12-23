@@ -198,6 +198,14 @@ export function periodContaining(date: string, frequency: Frequency, weekStart =
   return { start, end: addDays(start, 6) };
 }
 
+/**
+ * La nómina se calculó antes de llegar al último día del período: le faltan días y no se puede
+ * aprobar hasta recalcularla. `calculatedOn` es la fecha local del último cálculo.
+ */
+export function isPartialPayroll(calculatedOn: string | null, periodEnd: string): boolean {
+  return calculatedOn === null || calculatedOn < periodEnd;
+}
+
 /** Último período ya terminado antes de `today` (el que normalmente se paga). */
 export function lastClosedPeriod(today: string, frequency: Frequency, weekStart = 1) {
   const current = periodContaining(today, frequency, weekStart);

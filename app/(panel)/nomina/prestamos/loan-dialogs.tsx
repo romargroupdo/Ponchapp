@@ -5,6 +5,7 @@ import { Ban, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Field, NativeSelect, SubmitButton } from "@/components/forms";
 import { FormDialog } from "@/components/form-dialog";
+import { askConfirm } from "@/components/confirm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatMoney } from "@/lib/format";
@@ -87,8 +88,8 @@ export function CancelLoanButton({ id, label }: { id: string; label: string }) {
       variant="ghost"
       size="sm"
       disabled={pending}
-      onClick={() =>
-        confirm(`¿Cancelar ${label}? No se descontarán más cuotas; lo ya cobrado no cambia.`) &&
+      onClick={async () =>
+        (await askConfirm(`¿Cancelar ${label}? No se descontarán más cuotas; lo ya cobrado no cambia.`)) &&
         start(async () => {
           const r = await cancelLoan(id);
           if (r?.ok) toast.success(r.message ?? "Cancelado");

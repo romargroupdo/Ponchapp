@@ -7,7 +7,7 @@ import { formatDate, formatInTz, formatMoney, todayInTz } from "@/lib/format";
 import { formatHours } from "@/lib/schedules";
 import { FREQUENCY_LABEL, PAY_TYPE_LABEL, PAYMENT_METHOD_LABEL, PAYROLL_STATUS_LABEL, PAYROLL_STATUS_TONE } from "@/lib/payroll/labels";
 import type { RunTotals } from "@/lib/payroll/generate";
-import { periodContaining } from "@/lib/engine/payroll";
+import { isPartialPayroll, periodContaining } from "@/lib/engine/payroll";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/brand/status";
@@ -75,6 +75,12 @@ export default async function PayrollRunPage({ params }: PageProps<"/nomina/[id]
               </p>
             ) : null;
           })()}
+          {editable && run.generated_at && isPartialPayroll(todayInTz(undefined, new Date(run.generated_at)), run.period_end) && (
+            <p className="rounded-2xl bg-status-late/10 p-3 text-sm text-status-late">
+              Nómina parcial: incluye los días hasta el {formatDate(todayInTz(undefined, new Date(run.generated_at)))}. Para aprobarla, recalcúlala cuando termine el período (
+              {formatDate(run.period_end)}).
+            </p>
+          )}
           {run.status === "voided" && (
             <p className="rounded-2xl bg-status-absent/10 p-4 text-sm">
               <b className="text-status-absent">Anulada</b> {run.voided_at && `el ${formatInTz(run.voided_at, "d MMM yyyy, h:mm a")}`}: {run.voided_reason}

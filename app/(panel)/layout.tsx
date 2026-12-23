@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireStaff } from "@/lib/auth/session";
 import { ROLE_LABELS } from "@/lib/auth/roles";
+import { ConfirmHost } from "@/components/confirm";
 import { Logo } from "@/components/brand/logo";
 import { SidebarNav } from "@/components/panel/sidebar-nav";
 import { CompanySwitcher } from "@/components/panel/company-switcher";
@@ -30,6 +31,7 @@ export default async function PanelLayout({ children }: LayoutProps<"/">) {
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-8 lg:py-10">{children}</main>
       </div>
+      <ConfirmHost />
     </div>
   );
 }

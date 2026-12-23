@@ -5,6 +5,7 @@ import { MoreHorizontal, Pause, Pencil, Play, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner";
 import { Field, NativeSelect, SubmitButton } from "@/components/forms";
 import { FormDialog } from "@/components/form-dialog";
+import { askConfirm } from "@/components/confirm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -153,7 +154,7 @@ export function GoalMenu({ goal, lists }: { goal: Goal; lists: Lists }) {
             {goal.active ? <Pause /> : <Play />} {goal.active ? "Pausar" : "Reanudar"}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onSelect={() => confirm("¿Eliminar esta meta? Los bonos ya calculados en nóminas aprobadas no cambian.") && run(() => deleteGoal(goal.id))}>
+          <DropdownMenuItem variant="destructive" onSelect={async () => (await askConfirm("¿Eliminar esta meta? Los bonos ya calculados en nóminas aprobadas no cambian.")) && run(() => deleteGoal(goal.id))}>
             <Trash2 /> Eliminar
           </DropdownMenuItem>
         </DropdownMenuContent>

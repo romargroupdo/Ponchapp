@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Field, NativeSelect, SubmitButton } from "@/components/forms";
 import { FormDialog } from "@/components/form-dialog";
+import { askConfirm } from "@/components/confirm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { deleteEntry, saveEntry } from "../actions";
@@ -93,8 +94,8 @@ export function EntryActions({ entry, lists, label }: { entry: Entry; lists: Lis
         size="icon-sm"
         aria-label={`Eliminar ${label}`}
         disabled={pending}
-        onClick={() =>
-          confirm(`¿Eliminar ${label}?`) &&
+        onClick={async () =>
+          (await askConfirm(`¿Eliminar ${label}?`)) &&
           start(async () => {
             const r = await deleteEntry(entry.id);
             if (r?.ok) toast.success(r.message ?? "Eliminado");

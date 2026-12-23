@@ -5,6 +5,7 @@ import { Ban, Calculator, Check, CheckCheck, Link2, Loader2, Plus, RotateCcw, Se
 import { toast } from "sonner";
 import { Field, NativeSelect, SubmitButton } from "@/components/forms";
 import { FormDialog } from "@/components/form-dialog";
+import { askConfirm } from "@/components/confirm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -47,7 +48,7 @@ export function RunActions({ runId, status, hasItems, hasWarnings }: { runId: st
           <Button disabled={pending || !hasItems} onClick={() => run(() => transitionRun(runId, "review"))}>
             <Send /> Enviar a revisión
           </Button>
-          <Button variant="ghost" disabled={pending} onClick={() => confirm("¿Eliminar este borrador de nómina?") && run(() => deleteRun(runId))}>
+          <Button variant="ghost" disabled={pending} onClick={async () => (await askConfirm("¿Eliminar este borrador de nómina?")) && run(() => deleteRun(runId))}>
             <Trash2 /> Eliminar
           </Button>
         </>
@@ -63,7 +64,7 @@ export function RunActions({ runId, status, hasItems, hasWarnings }: { runId: st
         </>
       )}
       {status === "approved" && (
-        <Button disabled={pending} onClick={() => confirm("¿Marcar toda la nómina como pagada sin registrar el método de pago?") && run(() => transitionRun(runId, "paid"))} variant="outline">
+        <Button disabled={pending} onClick={async () => (await askConfirm("¿Marcar toda la nómina como pagada sin registrar el método de pago?")) && run(() => transitionRun(runId, "paid"))} variant="outline">
           <CheckCheck /> Marcar pagada
         </Button>
       )}
@@ -183,7 +184,7 @@ export function AdjustmentDialog({ runId, employees }: { runId: string; employee
 export function DeleteAdjustmentButton({ id, runId }: { id: string; runId: string }) {
   const { pending, run } = useRun();
   return (
-    <Button variant="ghost" size="icon-sm" aria-label="Eliminar ajuste" disabled={pending} onClick={() => confirm("¿Eliminar este ajuste?") && run(() => deleteAdjustment(id, runId))}>
+    <Button variant="ghost" size="icon-sm" aria-label="Eliminar ajuste" disabled={pending} onClick={async () => (await askConfirm("¿Eliminar este ajuste?")) && run(() => deleteAdjustment(id, runId))}>
       <Trash2 />
     </Button>
   );

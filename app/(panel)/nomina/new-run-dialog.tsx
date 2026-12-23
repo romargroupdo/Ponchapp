@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createRun } from "./actions";
 
-export function NewRunDialog({ suggested, branches, frequencyLabel, today }: { suggested: { start: string; end: string }; branches: { id: string; name: string }[]; frequencyLabel: string; today: string }) {
+export function NewRunDialog({ suggested, branches, frequencyLabel }: { suggested: { start: string; end: string }; branches: { id: string; name: string }[]; frequencyLabel: string }) {
   return (
     <FormDialog
       trigger={
@@ -23,10 +23,10 @@ export function NewRunDialog({ suggested, branches, frequencyLabel, today }: { s
         <>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Desde" htmlFor="r-start" error={errors.periodStart}>
-              <Input id="r-start" name="periodStart" type="date" defaultValue={suggested.start} max={today} />
+              <Input id="r-start" name="periodStart" type="date" defaultValue={suggested.start} max={suggested.end} />
             </Field>
             <Field label="Hasta" htmlFor="r-end" error={errors.periodEnd}>
-              <Input id="r-end" name="periodEnd" type="date" defaultValue={suggested.end} max={today} />
+              <Input id="r-end" name="periodEnd" type="date" defaultValue={suggested.end} max={suggested.end} />
             </Field>
           </div>
           <Field label="Sucursal" htmlFor="r-branch" error={errors.branchId}>

@@ -1,12 +1,15 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { ChevronRight, Wallet } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatMoney, todayInTz } from "@/lib/format";
-import { lastClosedPeriod, type Frequency } from "@/lib/engine/payroll";
+import { periodContaining, type Frequency } from "@/lib/engine/payroll";
 import { FREQUENCY_LABEL, PAYROLL_STATUS_LABEL, PAYROLL_STATUS_TONE } from "@/lib/payroll/labels";
 import { Card, CardContent } from "@/components/ui/card";
 import { Chip } from "@/components/brand/status";
+import { Skeleton } from "@/components/ui/skeleton";
+import { CurrentPayroll } from "./current-payroll";
 import { NewRunDialog } from "./new-run-dialog";
 
 export default async function PayrollPage() {
@@ -14,7 +17,7 @@ export default async function PayrollPage() {
   const supabase = await createClient();
   const today = todayInTz();
   const [{ data: company }, { data: branches }, { data: runs }] = await Promise.all([
-    supabase.from("companies").select("pay_frequency").eq("id", ctx.company.id).single(),
+    supabase.from("companies").select("pay_frequency, punch_lunch").eq("id", ctx.company.id).single(),
     supabase.from("branches").select("id, name").eq("company_id", ctx.company.id).eq("active", true).order("name"),
     supabase
       .from("payroll_runs")
@@ -33,8 +36,11 @@ export default async function PayrollPage() {
           Flujo: <b className="text-white">borrador → revisión → aprobada → pagada</b>. Al aprobar, la asistencia y la producción del período se bloquean y se cobran las cuotas
           de préstamos. La app solo <b className="text-white">registra</b> los pagos: no mueve dinero.
         </p>
-        <NewRunDialog suggested={lastClosedPeriod(today, frequency)} branches={branches ?? []} frequencyLabel={FREQUENCY_LABEL[frequency]} today={today} />
+        <NewRunDialog suggested={periodContaining(today, frequency)} branches={branches ?? []} frequencyLabel={FREQUENCY_LABEL[frequency]} />
       </div>
+      <Suspense fallback={<Skeleton className="h-72 rounded-3xl" />}>
+        <CurrentPayroll ctx={ctx} frequency={frequency} punchLunch={company?.punch_lunch ?? true} />
+      </Suspense>
       {(runs ?? []).length === 0 ? (
         <Card className="rounded-3xl">
           <CardContent className="flex flex-col items-center gap-3 p-10 text-center">

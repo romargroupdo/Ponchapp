@@ -158,6 +158,8 @@ Solo el administrador ve la nómina (el supervisor no ve tarifas ni montos).
   - **Ingresos:** horas normales, horas extra por tramo, feriados, días de descanso, recargo nocturno, permisos pagados, producción y bonos por metas (el tipo de pago "por hora" no cobra producción), más los ingresos fijos y ajustes.
   - **Descuentos:** SFS y AFP con tope del salario cotizable (convertido del mes al período), ISR con la escala anual (se anualiza el salario gravable del período), cuotas de préstamos y otros descuentos. Nunca se descuenta más del neto disponible; si no alcanza, el volante lo avisa.
   - **Configuración:** tasas, topes y escala se editan en `Configuración → Reglas laborales` y quedan sin verificar hasta que las revises.
+- **Período:** al crear una nómina salen las fechas del período en curso (semana, quincena o mes). Se calcula hasta hoy y no se puede aprobar hasta recalcularla el último día o después.
+- **Nómina hasta hoy:** la página de Nómina muestra lo que lleva ganado cada empleado en el período en curso y el total, con las mismas cuentas que una nómina real pero sin crearla. Las horas de la lista de empleados se reinician cuando su nómina se paga.
 - **Avisos antes de aprobar:** días incompletos, ausencias, tarifa en cero, producción en un empleado por hora y asistencia ya incluida en otra nómina.
 - **Ajustes:** ingresos o descuentos puntuales para una nómina; cada uno indica si cotiza a la TSS y si paga ISR.
 - **Préstamos y avances:** el préstamo se cobra en cuotas iguales y el avance completo en la próxima nómina aprobada. El saldo solo cambia al aprobar o anular.

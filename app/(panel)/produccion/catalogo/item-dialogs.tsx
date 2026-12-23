@@ -5,6 +5,7 @@ import { MoreHorizontal, Pencil, Plus, Power, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Field, SubmitButton } from "@/components/forms";
 import { FormDialog } from "@/components/form-dialog";
+import { askConfirm } from "@/components/confirm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -85,7 +86,7 @@ export function ItemMenu({ item }: { item: Item }) {
             <Power /> {item.active ? "Desactivar" : "Activar"}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onSelect={() => confirm(`¿Eliminar "${item.name}"?`) && run(() => deleteItem(item.id))}>
+          <DropdownMenuItem variant="destructive" onSelect={async () => (await askConfirm(`¿Eliminar "${item.name}"?`)) && run(() => deleteItem(item.id))}>
             <Trash2 /> Eliminar
           </DropdownMenuItem>
         </DropdownMenuContent>

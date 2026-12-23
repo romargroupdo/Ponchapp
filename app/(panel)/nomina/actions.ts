@@ -33,9 +33,12 @@ async function ownRun(runId: string) {
   return { ctx, supabase, run };
 }
 
-async function calculate(runId: string, companyId: string): Promise<State> {
+async function calculate(runId: string, companyId: string, requireSlips = false): Promise<State> {
   try {
     const t = await generatePayroll(runId, companyId);
+    if (requireSlips && t.employees === 0) {
+      return { ok: false, error: "Nadie tiene nada que cobrar en ese período. Revisa las fechas, los ponches y la tarifa por hora de los empleados." };
+    }
     return {
       ok: true,
       message: `Nómina calculada: ${t.employees} volante${t.employees === 1 ? "" : "s"}${t.warnings ? `, ${t.warnings} con avisos` : ""}.`,
@@ -73,9 +76,15 @@ export async function createRun(_prev: State, fd: FormData): Promise<State> {
     .select("id")
     .single();
   if (error) return fromDb(error);
-  const calc = await calculate(run.id, ctx.company.id);
+  const calc = await calculate(run.id, ctx.company.id, true);
+  if (!calc?.ok) {
+    // Sin volantes no sirve y bloquearía esas fechas: se borra el borrador recién creado
+    const { error: delError, count } = await supabase.from("payroll_runs").delete({ count: "exact" }).eq("id", run.id);
+    if (delError || !count) console.error("No se pudo borrar el borrador vacío", run.id, delError);
+    refresh();
+    return calc;
+  }
   refresh();
-  if (!calc?.ok) return calc;
   redirect(`/nomina/${run.id}`);
 }
 

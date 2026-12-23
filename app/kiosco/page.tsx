@@ -14,5 +14,10 @@ export const viewport: Viewport = { themeColor: "#1B2440", userScalable: false, 
 export default async function KioskPage() {
   const device = await getKioskDevice();
   if (!device) return <PairScreen />;
-  return <KioskApp device={{ name: device.name, companyName: device.companyName, branchName: device.branchName }} />;
+  return (
+    <KioskApp
+      device={{ name: device.name, companyName: device.companyName, branchName: device.branchName }}
+      initialOptions={{ requireBlink: device.requireBlink, punchLunch: device.punchLunch }}
+    />
+  );
 }

@@ -45,6 +45,8 @@ export async function POST(request: Request) {
   );
   if (decision.kind !== "match") return Response.json({ status: decision.kind });
 
+  // El kiosco tarda hasta un minuto en enterarse de que se encendió la opción: no se rechaza, se revisa
+  const missingBlink = device.requireBlink && input.liveness.method === "passive";
   const { data, error } = await admin.rpc("register_punch", {
     p_device_id: device.id,
     p_employee_id: decision.employeeId,
@@ -54,6 +56,7 @@ export async function POST(request: Request) {
     p_liveness_score: input.liveness.score,
     p_client_uuid: input.clientUuid,
     p_captured_at: capturedAt ?? undefined,
+    ...(missingBlink && { p_needs_review: true, p_review_note: "Ponche sin parpadeo" }),
   });
   if (error) return jsonError("No se pudo registrar el ponche. Intenta de nuevo.", 500);
   const result = data as RegisterResult;

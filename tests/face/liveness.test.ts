@@ -62,6 +62,11 @@ describe("passesSpoofCheck", () => {
     expect(passesSpoofCheck([{ real: 0.2, live: 0.9 }, { real: 0.3, live: 0.9 }, { real: 0.4, live: 0.9 }]).ok).toBe(false);
     expect(passesSpoofCheck([{ real: 0.9, live: 0.1 }]).ok).toBe(false);
   });
+  it("sin parpadeo exige lo mismo a los modelos y no suma puntos por el gesto", () => {
+    expect(passesSpoofCheck([{ real: 0.2, live: 0.9 }], false).ok).toBe(false);
+    expect(passesSpoofCheck([{ real: 0.8, live: 0.6 }], false)).toEqual({ ok: true, score: 0.7 });
+    expect(passesSpoofCheck([{ real: 0.8, live: 0.6 }]).score).toBe(0.85);
+  });
 });
 
 describe("eyeOpenness", () => {

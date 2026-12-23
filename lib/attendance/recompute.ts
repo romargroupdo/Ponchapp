@@ -41,7 +41,7 @@ export async function recomputeAttendance(scope: RecomputeScope, admin: Admin = 
   const { companyId, from, to } = scope;
 
   const [{ data: company }, { data: ruleRows }] = await Promise.all([
-    admin.from("companies").select("timezone").eq("id", companyId).single(),
+    admin.from("companies").select("timezone, punch_lunch").eq("id", companyId).single(),
     admin.from("labor_rules").select("key, value").eq("company_id", companyId),
   ]);
   if (!company) throw new Error("Empresa no encontrada");
@@ -152,7 +152,7 @@ export async function recomputeAttendance(scope: RecomputeScope, admin: Admin = 
         leaves: (leavesBy.get(e.id) ?? []).map((l) => ({ id: l.id, start: l.start_date, end: l.end_date, paid: l.paid })),
         holidays: holidayList,
       },
-      { rules, from, to: empTo, now, tz },
+      { rules, punchLunch: company.punch_lunch, from, to: empTo, now, tz },
     );
     for (const d of days) {
       if (lockedKeys.has(`${e.id}|${d.date}`)) continue;

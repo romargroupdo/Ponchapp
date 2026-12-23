@@ -7,7 +7,7 @@
  * Los ponches sin conexión NO pasan por aquí: los guarda el kiosco en IndexedDB y los
  * sincroniza él mismo al volver la conexión.
  */
-const VERSION = "v1";
+const VERSION = "v2"; // v2: logo nuevo
 const STATIC_CACHE = `ponchapp-static-${VERSION}`;
 const PAGE_CACHE = `ponchapp-kiosk-${VERSION}`;
 const MODELS = ["blazeface", "facemesh", "iris", "faceres", "antispoof", "liveness"].flatMap((m) => [`/models/${m}.json`, `/models/${m}.bin`]);

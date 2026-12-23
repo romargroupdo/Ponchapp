@@ -11,7 +11,8 @@ export const unpairSchema = z.object({ pin: z.string().regex(/^[0-9]{4,8}$/, "PI
 
 const evidence = z.string().max(300_000).optional(); // data URL base64 (≈ 200 KB)
 const liveness = z.object({
-  method: z.enum(["blink", "head_turn"]),
+  /** passive = sin gesto: solo los modelos antifraude */
+  method: z.enum(["blink", "head_turn", "passive"]),
   score: z.number().min(0).max(1),
 });
 

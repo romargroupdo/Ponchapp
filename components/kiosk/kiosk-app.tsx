@@ -1,18 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, CameraOff, CheckCircle2, Clock, CloudUpload, Eye, KeyRound, Loader2, LogOut, RotateCcw, UserX, WifiOff } from "lucide-react";
+import { AlertTriangle, CameraOff, CheckCircle2, Clock, CloudUpload, Eye, KeyRound, Loader2, LogOut, RotateCcw, ScanFace, UserX, WifiOff } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { BadgeLabel, PillTitle } from "@/components/brand/typography";
 import { Button } from "@/components/ui/button";
 import { FaceFrame } from "@/components/face/face-frame";
 import { CAMERA_MESSAGES, useCamera } from "@/hooks/use-camera";
-import { useServerClock } from "@/hooks/use-server-clock";
+import { useServerClock, type KioskOptions } from "@/hooks/use-server-clock";
 import { createFaceReader, getHuman } from "@/lib/face/human";
 import { combine, cosine } from "@/lib/face/embedding";
 import { ISSUE_MESSAGES, evaluateSample, type QualityIssue } from "@/lib/face/quality";
 import { LIVENESS, LIVENESS_HINT, LIVENESS_PROMPT, eyeOpenness, initLiveness, passesSpoofCheck, stepLiveness, type LivenessState } from "@/lib/face/liveness";
-import { PUNCH_TYPES, PUNCH_TYPE_LABEL, PUNCH_TYPE_SHORT, PUNCH_TYPE_TONE, type PunchType } from "@/lib/kiosk/labels";
+import { PUNCH_TYPE_LABEL, PUNCH_TYPE_SHORT, PUNCH_TYPE_TONE, punchTypeOptions, type PunchType } from "@/lib/kiosk/labels";
 import { playError, playSuccess, playWarning, unlockAudio } from "@/lib/kiosk/feedback";
 import { formatInTz, initials } from "@/lib/format";
 import { bumpAttempts, countQueued, enqueuePunch, isNetworkError, listQueued, removeQueued, syncOutcome, type QueuedPunch } from "@/lib/kiosk/offline-queue";
@@ -40,11 +40,13 @@ type ApiResponse =
 
 /** Cuadros seguidos con un rostro bueno antes de empezar */
 const READY_FRAMES = 2;
+/** Sin parpadeo: tiempo mirando de frente antes de ponchar, para no ponchar a quien solo pasa por delante */
+const STEADY_MS = 700;
 /** Cuadros seguidos sin un rostro usable antes de empezar de nuevo */
 const LOST_FRAMES = 8;
-/** Cuadros que se combinan en el vector: uno antes de la prueba de vida y dos después */
+/** Cuadros que se combinan en el vector: el primero al ver a la persona y dos después de la prueba de vida, si se pide */
 const SHOTS = 3;
-/** Parecido mínimo entre esos cuadros: evita que alguien parpadee y luego muestre una foto de otro */
+/** Parecido mínimo entre esos cuadros: evita mezclar a dos personas (o que alguien parpadee y luego muestre una foto de otro) */
 const SAME_PERSON = 0.6;
 /** Quien acaba de ponchar y sigue parado ahí no vuelve a empezar */
 const JUST_PUNCHED = { ms: 20_000, similarity: 0.88 };
@@ -63,7 +65,7 @@ type Shot = { embedding: number[]; real?: number; live?: number; quality: number
 const POSE_INSENSITIVE: QualityIssue[] = ["wrong_pose", "no_embedding"];
 
 function newScan() {
-  return { ready: 0, lost: 0, live: initLiveness() as LivenessState, shots: [] as Shot[], retried: false, gone: 0 };
+  return { ready: 0, readyAt: 0, lost: 0, live: initLiveness() as LivenessState, shots: [] as Shot[], retried: false, gone: 0 };
 }
 
 function toResult(data: ApiResponse): Result {
@@ -80,9 +82,15 @@ function toResult(data: ApiResponse): Result {
   }
 }
 
-export function KioskApp({ device }: { device: KioskDeviceInfo }) {
+export function KioskApp({ device, initialOptions }: { device: KioskDeviceInfo; initialOptions: KioskOptions }) {
   const { videoRef, status: camStatus, retry } = useCamera({ width: 960, height: 720 });
-  const { now, online, serverNow, markOffline } = useServerClock();
+  const { now, online, options, serverNow, markOffline } = useServerClock(initialOptions);
+  const { requireBlink, punchLunch } = options;
+  // El bucle de la cámara lo lee de aquí para no reiniciarse si cambia la opción
+  const requireBlinkRef = useRef(requireBlink);
+  useEffect(() => {
+    requireBlinkRef.current = requireBlink;
+  }, [requireBlink]);
   const [pending, setPending] = useState(0);
   const [lastSync, setLastSync] = useState<number | null>(null);
   const syncing = useRef(false);
@@ -291,7 +299,7 @@ export function KioskApp({ device }: { device: KioskDeviceInfo }) {
 
     async function submit() {
       const L = loop.current;
-      const spoof = passesSpoofCheck(L.shots);
+      const spoof = passesSpoofCheck(L.shots, !!L.live.method);
       if (!spoof.ok) return showResult({ kind: "spoof" });
       setMode("verifying");
       const embedding = combine(L.shots.map((x) => x.embedding));
@@ -299,7 +307,7 @@ export function KioskApp({ device }: { device: KioskDeviceInfo }) {
       const punch = {
         clientUuid: crypto.randomUUID(),
         embedding,
-        liveness: { method: L.live.method === "turn" ? ("head_turn" as const) : ("blink" as const), score: spoof.score },
+        liveness: { method: L.live.method === "turn" ? ("head_turn" as const) : (L.live.method ?? ("passive" as const)), score: spoof.score },
         evidence: best.thumb,
       };
       // La hora del ponche es la del momento en que se tomó, no la del envío
@@ -382,7 +390,10 @@ export function KioskApp({ device }: { device: KioskDeviceInfo }) {
         setFaceOk(issues.length === 0);
         if (!face) setAlreadyDone(false);
         L.ready = issues.length === 0 ? L.ready + 1 : 0;
+        if (L.ready === 1) L.readyAt = performance.now();
         if (L.ready < READY_FRAMES) return schedule(face ? 10 : 120); // sin nadie, descansar el equipo
+        const needsBlink = requireBlinkRef.current;
+        if (!needsBlink && performance.now() - L.readyAt < STEADY_MS) return schedule(10);
         const shot = await takeShot(video);
         if (!active || modeRef.current !== m || loop.current !== L) return schedule(20);
         if (!shot) return schedule(10);
@@ -395,8 +406,10 @@ export function KioskApp({ device }: { device: KioskDeviceInfo }) {
         setAlreadyDone(false);
         L.shots = [shot];
         L.lost = 0;
-        // El reloj de la prueba empieza ahora; un parpadeo ya visto cuenta
-        if (L.live.phase !== "passed") L.live = { ...L.live, startedAt: performance.now() };
+        // Sin gesto obligatorio se sigue directo. Si se pide, el reloj de la prueba empieza
+        // ahora; un parpadeo ya visto cuenta
+        if (!needsBlink) L.live = { ...L.live, phase: "passed" };
+        else if (L.live.phase !== "passed") L.live = { ...L.live, startedAt: performance.now() };
         setPrompt(L.live.phase === "passed" ? "Quieto un segundo…" : LIVENESS_PROMPT);
         setMode("challenge");
         return schedule(0);
@@ -534,7 +547,7 @@ export function KioskApp({ device }: { device: KioskDeviceInfo }) {
                     "Preparando…"
                   ) : mode === "challenge" ? (
                     <>
-                      <Eye className="size-6 text-brand-yellow" />
+                      {requireBlink ? <Eye className="size-6 text-brand-yellow" /> : <ScanFace className="size-6 text-brand-yellow" />}
                       {prompt}
                     </>
                   ) : mode === "verifying" ? (
@@ -574,7 +587,7 @@ export function KioskApp({ device }: { device: KioskDeviceInfo }) {
               </li>
               <li className="flex items-center gap-3">
                 <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-yellow text-brand-navy">2</span>
-                Parpadea
+                {requireBlink ? "Parpadea" : "Mírala un segundo"}
               </li>
               <li className="flex items-center gap-3">
                 <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-yellow text-brand-navy">3</span>
@@ -614,7 +627,7 @@ export function KioskApp({ device }: { device: KioskDeviceInfo }) {
         </aside>
       </div>
 
-      {result && <ResultOverlay result={result} onDismiss={resetScan} onManual={openManual} onChangeType={changeType} />}
+      {result && <ResultOverlay result={result} onDismiss={resetScan} onManual={openManual} onChangeType={changeType} punchLunch={punchLunch} />}
 
       <ManualPunchDialog
         open={manualOpen}
@@ -634,12 +647,15 @@ function ResultOverlay({
   onDismiss,
   onManual,
   onChangeType,
+  punchLunch,
 }: {
   result: Result;
   onDismiss: () => void;
   onManual: () => void;
   onChangeType: (t: PunchType) => void;
+  punchLunch: boolean;
 }) {
+  const types = result.kind === "ok" ? punchTypeOptions(punchLunch, result.punch.type) : [];
   return (
     <div className="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-brand-navy/95 p-4 short:p-2 animate-in fade-in-0" role="status" aria-live="assertive">
       <div className="w-full max-w-2xl space-y-5 text-center short:space-y-2 md:space-y-8">
@@ -668,8 +684,8 @@ function ResultOverlay({
             {result.kind === "ok" && (
               <div className="space-y-3">
                 <p className="label-caps text-xs">¿No es correcto? Toca el tipo de ponche</p>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 short:grid-cols-4">
-                  {PUNCH_TYPES.map((t) => (
+                <div className={cn("grid grid-cols-2 gap-3", types.length > 2 && "sm:grid-cols-4 short:grid-cols-4")}>
+                  {types.map((t) => (
                     <button
                       key={t}
                       type="button"

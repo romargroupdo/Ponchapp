@@ -9,9 +9,23 @@ type Company = {
   rnc: string | null;
   pay_frequency: "weekly" | "biweekly" | "monthly";
   face_match_threshold: number;
+  require_blink: boolean;
+  punch_lunch: boolean;
   timezone: string;
   currency: string;
 };
+
+function OptionRow({ name, title, description, defaultChecked }: { name: string; title: string; description: string; defaultChecked: boolean }) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-white/5 p-4">
+      <input type="checkbox" name={name} defaultChecked={defaultChecked} className="mt-0.5 size-5 shrink-0 accent-brand-yellow" />
+      <span>
+        <span className="block text-sm font-bold">{title}</span>
+        <span className="mt-1 block text-xs text-brand-muted">{description}</span>
+      </span>
+    </label>
+  );
+}
 
 export function CompanyForm({ company }: { company: Company }) {
   return (
@@ -48,6 +62,21 @@ export function CompanyForm({ company }: { company: Company }) {
               defaultValue={company.face_match_threshold}
             />
           </Field>
+          <fieldset className="grid gap-3 sm:col-span-2">
+            <legend className="label-caps mb-2 text-xs">Kiosco de ponche</legend>
+            <OptionRow
+              name="punchLunch"
+              title="Ponchar el almuerzo"
+              description="Apagado: solo se poncha entrada y salida. El almuerzo no pagado del turno se sigue descontando; si no quieres descuento, pon 0 minutos en el turno."
+              defaultChecked={company.punch_lunch}
+            />
+            <OptionRow
+              name="requireBlink"
+              title="Pedir parpadeo"
+              description="Más seguro contra fotos y videos, pero más lento. Apagado: basta con mirar a la cámara. Los kioscos abiertos lo aplican en un minuto."
+              defaultChecked={company.require_blink}
+            />
+          </fieldset>
           <Field label="Zona horaria" htmlFor="tz">
             <Input id="tz" value={company.timezone} disabled />
           </Field>

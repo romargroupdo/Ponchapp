@@ -1,6 +1,9 @@
 /**
  * Prueba de vida (funciones puras, testeables).
  *
+ * El gesto es OPCIONAL (companies.require_blink, apagado por defecto): normalmente basta con
+ * mirar a la cámara y solo deciden los modelos antifraude. Si la empresa lo pide:
+ *
  * La persona demuestra que está ahí parpadeando O girando un poco la cabeza: vale lo primero
  * que haga. Se mide desde que aparece el rostro, así que un parpadeo natural basta y casi
  * nadie tiene que hacer nada a propósito. Una foto no puede hacer ninguna de las dos cosas.
@@ -95,7 +98,7 @@ export function stepLiveness(prev: LivenessState, f: LivenessFrame): LivenessSta
 export type SpoofScores = { real?: number; live?: number };
 
 /** Revisa los puntajes antifraude (promedio de los cuadros del vector) y da un puntaje final 0..1. */
-export function passesSpoofCheck(frames: SpoofScores[]): { ok: boolean; score: number } {
+export function passesSpoofCheck(frames: SpoofScores[], gesture = true): { ok: boolean; score: number } {
   const avg = (xs: (number | undefined)[]) => {
     const v = xs.filter((x): x is number => x !== undefined);
     return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
@@ -105,8 +108,8 @@ export function passesSpoofCheck(frames: SpoofScores[]): { ok: boolean; score: n
   const ok = (real === null || real >= LIVENESS.minReal) && (live === null || live >= LIVENESS.minLive);
   const parts = [real, live].filter((x): x is number => x !== null);
   const model = parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : 0.5;
-  // Haber parpadeado o girado vale la mitad; la otra mitad, los modelos
-  return { ok, score: Math.round((0.5 + 0.5 * model) * 1000) / 1000 };
+  // Haber parpadeado o girado vale la mitad; la otra mitad, los modelos. Sin gesto, solo los modelos
+  return { ok, score: Math.round((gesture ? 0.5 + 0.5 * model : model) * 1000) / 1000 };
 }
 
 type Point = number[];

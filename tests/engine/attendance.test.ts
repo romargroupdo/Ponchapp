@@ -218,6 +218,15 @@ describe("almuerzo", () => {
     expect(d.issues).toContain("Almuerzo descontado: no lo ponchó");
   });
 
+  it("si la empresa no poncha el almuerzo, se descuenta igual pero sin aviso", () => {
+    const [d] = computeEmployee(input({ punches: workDay("2026-03-02", "08:00", "17:00") }), {
+      rules: DEFAULT_RULES, punchLunch: false, from: "2026-03-02", to: "2026-03-02", now: at("2026-12-31T12:00"), tz: TZ,
+    });
+    expect(d.workedMin).toBe(480);
+    expect(d.lunchMin).toBe(60);
+    expect(d.issues).toEqual([]);
+  });
+
   it("almuerzo pagado: el tiempo de almuerzo cuenta como trabajado (hasta lo del turno)", () => {
     const shift = { ...dayShift, lunchPaid: true, lunchMinutes: 30 };
     const punches = [p("2026-03-02T08:00", "in"), p("2026-03-02T12:00", "lunch_out"), p("2026-03-02T12:45", "lunch_in"), p("2026-03-02T17:00", "out")];

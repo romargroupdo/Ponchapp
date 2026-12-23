@@ -14,6 +14,8 @@ export type KioskDevice = {
   threshold: number;
   minMargin: number;
   timezone: string;
+  requireBlink: boolean;
+  punchLunch: boolean;
 };
 
 type DeviceRow = {
@@ -28,6 +30,8 @@ type DeviceRow = {
   threshold: number;
   min_margin: number;
   timezone: string;
+  require_blink: boolean;
+  punch_lunch: boolean;
 };
 
 /** Dispositivo kiosco de la solicitud actual (por su cookie firmada), o null. */
@@ -49,5 +53,7 @@ export const getKioskDevice = cache(async (): Promise<KioskDevice | null> => {
     threshold: row.threshold,
     minMargin: row.min_margin,
     timezone: row.timezone,
+    requireBlink: row.require_blink,
+    punchLunch: row.punch_lunch,
   };
 });

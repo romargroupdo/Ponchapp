@@ -17,6 +17,7 @@ export async function GET(request: Request) {
       status: "ok",
       serverTime: new Date().toISOString(),
       device: { name: device.name, companyName: device.companyName, branchName: device.branchName, timezone: device.timezone },
+      options: { requireBlink: device.requireBlink, punchLunch: device.punchLunch },
     },
     { headers: { "Cache-Control": "no-store" } },
   );

@@ -16,10 +16,10 @@ async function plain(size, name) {
   await sharp(svg, { density: 512 }).resize(size, size).png().toFile(join(out, name));
 }
 
-// "maskable": el sistema recorta el ícono en círculo o gota, así que el logo va al 70 %
+// "maskable": el sistema recorta el ícono en círculo o gota, así que el ícono va al 80 %
 // sobre fondo azul marino para que nunca se corte.
 async function maskable(size, name) {
-  const inner = Math.round(size * 0.7);
+  const inner = Math.round(size * 0.8);
   const logo = await sharp(svg, { density: 512 }).resize(inner, inner).png().toBuffer();
   await sharp({ create: { width: size, height: size, channels: 4, background: NAVY } })
     .composite([{ input: logo, gravity: "center" }])

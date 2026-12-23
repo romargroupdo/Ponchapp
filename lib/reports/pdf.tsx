@@ -1,6 +1,7 @@
 import "server-only";
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { formatInTz } from "@/lib/format";
+import { PdfLogo } from "@/lib/pdf-logo";
 import { formatCell, type Report, type ReportColumn } from "./types";
 
 const NAVY = "#1B2440";
@@ -11,8 +12,6 @@ const MUTED = "#5B6488";
 const s = StyleSheet.create({
   page: { paddingTop: 28, paddingBottom: 40, paddingHorizontal: 28, fontSize: 7.5, fontFamily: "Helvetica", color: NAVY },
   header: { backgroundColor: NAVY, borderRadius: 12, padding: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
-  logo: { fontSize: 16, fontFamily: "Helvetica-Bold", color: "#FFFFFF" },
-  logoApp: { color: YELLOW },
   headRight: { alignItems: "flex-end", maxWidth: "70%" },
   title: { fontSize: 12, fontFamily: "Helvetica-Bold", color: "#FFFFFF" },
   subtitle: { fontSize: 7.5, color: "#B8C0E0", marginTop: 2, textAlign: "right" },
@@ -44,9 +43,7 @@ function ReportDocument({ report }: { report: Report }) {
     <Document title={`${report.title} · PonchApp`} author="PonchApp">
       <Page size="LETTER" orientation={landscape ? "landscape" : "portrait"} style={s.page}>
         <View style={s.header} fixed>
-          <Text style={s.logo}>
-            Ponch<Text style={s.logoApp}>App</Text>
-          </Text>
+          <PdfLogo size={16} />
           <View style={s.headRight}>
             <Text style={s.title}>{report.title}</Text>
             <Text style={s.subtitle}>{report.subtitle}</Text>

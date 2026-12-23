@@ -2,22 +2,27 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+/** Opciones de ponche de la empresa */
+export type KioskOptions = { requireBlink: boolean; punchLunch: boolean };
+
 export type KioskStatus = {
   status: "ok";
   serverTime: string;
   device: { name: string; companyName: string; branchName: string; timezone: string };
+  options: KioskOptions;
 };
 
 /**
  * Reloj del kiosco alineado con la hora del servidor (la hora oficial del ponche) y
- * latido periódico. Si el servidor dice que el dispositivo ya no está vinculado, recarga.
+ * latido periódico, que también trae las opciones de ponche de la empresa. Si el servidor dice que el dispositivo ya no está vinculado, recarga.
  */
 const OFFSET_KEY = "ponchapp-clock-offset";
 
-export function useServerClock(intervalMs = 60_000) {
+export function useServerClock(initialOptions: KioskOptions, intervalMs = 60_000) {
   const offset = useRef(0);
   const [now, setNow] = useState<Date | null>(null);
   const [online, setOnline] = useState(true);
+  const [options, setOptions] = useState(initialOptions);
 
   useEffect(() => {
     let alive = true;
@@ -36,7 +41,10 @@ export function useServerClock(intervalMs = 60_000) {
         const t1 = Date.now();
         offset.current = Date.parse(data.serverTime) - (t0 + t1) / 2;
         localStorage.setItem(OFFSET_KEY, String(Math.round(offset.current)));
-        if (alive) setOnline(true);
+        if (alive) {
+          setOnline(true);
+          setOptions(data.options);
+        }
       } catch {
         if (alive) setOnline(false);
       }
@@ -62,5 +70,5 @@ export function useServerClock(intervalMs = 60_000) {
   /** Un envío falló por falta de red: mostrarlo ya, sin esperar al próximo latido */
   const markOffline = useCallback(() => setOnline(false), []);
 
-  return { now, online, serverNow, markOffline };
+  return { now, online, options, serverNow, markOffline };
 }

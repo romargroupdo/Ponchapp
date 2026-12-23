@@ -10,10 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { PUNCH_TYPES, PUNCH_TYPE_LABEL, type PunchType } from "@/lib/kiosk/labels";
+import { PUNCH_TYPE_LABEL, punchTypeOptions, type PunchType } from "@/lib/kiosk/labels";
 import { addStaffPunch, correctPunch, reviewPunch, voidPunch } from "./actions";
 
-function TypeSelect({ name, defaultValue }: { name: string; defaultValue?: PunchType }) {
+function TypeSelect({ name, defaultValue, punchLunch }: { name: string; defaultValue?: PunchType; punchLunch: boolean }) {
   return (
     <NativeSelect id={`${name}-type`} name={name} defaultValue={defaultValue ?? ""}>
       {!defaultValue && (
@@ -21,7 +21,7 @@ function TypeSelect({ name, defaultValue }: { name: string; defaultValue?: Punch
           Elige…
         </option>
       )}
-      {PUNCH_TYPES.map((t) => (
+      {punchTypeOptions(punchLunch, defaultValue).map((t) => (
         <option key={t} value={t}>
           {PUNCH_TYPE_LABEL[t]}
         </option>
@@ -30,7 +30,7 @@ function TypeSelect({ name, defaultValue }: { name: string; defaultValue?: Punch
   );
 }
 
-export function AddPunchDialog({ employees, defaultAt }: { employees: { id: string; name: string }[]; defaultAt: string }) {
+export function AddPunchDialog({ employees, defaultAt, punchLunch }: { employees: { id: string; name: string }[]; defaultAt: string; punchLunch: boolean }) {
   return (
     <FormDialog
       title="Agregar ponche"
@@ -61,7 +61,7 @@ export function AddPunchDialog({ employees, defaultAt }: { employees: { id: stri
               <Input id="a-at" name="at" type="datetime-local" defaultValue={defaultAt} />
             </Field>
             <Field label="Tipo" htmlFor="type-type" error={errors.type}>
-              <TypeSelect name="type" />
+              <TypeSelect name="type" punchLunch={punchLunch} />
             </Field>
           </div>
           <Field label="Motivo" htmlFor="a-reason" error={errors.reason}>
@@ -86,7 +86,7 @@ export type PunchRowData = {
   evidenceUrl: string | null;
 };
 
-export function PunchActions({ punch }: { punch: PunchRowData }) {
+export function PunchActions({ punch, punchLunch }: { punch: PunchRowData; punchLunch: boolean }) {
   const [dialog, setDialog] = useState<null | "correct" | "void" | "evidence">(null);
   const [pending, start] = useTransition();
   const close = () => setDialog(null);
@@ -147,7 +147,7 @@ export function PunchActions({ punch }: { punch: PunchRowData }) {
                     <Input id="c-at" name="at" type="datetime-local" defaultValue={punch.atLocal} />
                   </Field>
                   <Field label="Tipo" htmlFor="type-type" error={errors.type}>
-                    <TypeSelect name="type" defaultValue={punch.type} />
+                    <TypeSelect name="type" defaultValue={punch.type} punchLunch={punchLunch} />
                   </Field>
                 </div>
                 <Field label="Motivo" htmlFor="c-reason" error={errors.reason}>

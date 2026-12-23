@@ -149,14 +149,14 @@ isOneToOne: false
                   ]
                 },"companies": {
                   Row: {
-                    "created_at": string,"currency": string,"duplicate_window_min": number,"face_match_threshold": number,"face_min_margin": number,"id": string,"logo_path": string | null,"name": string,"pay_frequency": Database["public"]['Enums']["pay_frequency"],"period_anchor_date": string,"rnc": string | null,"slug": string,"timezone": string,"updated_at": string
+                    "created_at": string,"currency": string,"duplicate_window_min": number,"face_match_threshold": number,"face_min_margin": number,"id": string,"logo_path": string | null,"name": string,"pay_frequency": Database["public"]['Enums']["pay_frequency"],"period_anchor_date": string,"punch_lunch": boolean,"require_blink": boolean,"rnc": string | null,"slug": string,"timezone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"currency"?: string,"duplicate_window_min"?: number,"face_match_threshold"?: number,"face_min_margin"?: number,"id"?: string,"logo_path"?: string | null,"name": string,"pay_frequency"?: Database["public"]['Enums']["pay_frequency"],"period_anchor_date"?: string,"rnc"?: string | null,"slug": string,"timezone"?: string,"updated_at"?: string
+                    "created_at"?: string,"currency"?: string,"duplicate_window_min"?: number,"face_match_threshold"?: number,"face_min_margin"?: number,"id"?: string,"logo_path"?: string | null,"name": string,"pay_frequency"?: Database["public"]['Enums']["pay_frequency"],"period_anchor_date"?: string,"punch_lunch"?: boolean,"require_blink"?: boolean,"rnc"?: string | null,"slug": string,"timezone"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"currency"?: string,"duplicate_window_min"?: number,"face_match_threshold"?: number,"face_min_margin"?: number,"id"?: string,"logo_path"?: string | null,"name"?: string,"pay_frequency"?: Database["public"]['Enums']["pay_frequency"],"period_anchor_date"?: string,"rnc"?: string | null,"slug"?: string,"timezone"?: string,"updated_at"?: string
+                    "created_at"?: string,"currency"?: string,"duplicate_window_min"?: number,"face_match_threshold"?: number,"face_min_margin"?: number,"id"?: string,"logo_path"?: string | null,"name"?: string,"pay_frequency"?: Database["public"]['Enums']["pay_frequency"],"period_anchor_date"?: string,"punch_lunch"?: boolean,"require_blink"?: boolean,"rnc"?: string | null,"slug"?: string,"timezone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     

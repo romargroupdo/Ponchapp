@@ -70,12 +70,14 @@ export default async function PunchesPage({ searchParams }: PageProps<"/ponches"
     .eq("voided", false);
   if (ctx.branchIds) reviewCountQuery = reviewCountQuery.in("branch_id", ctx.branchIds);
 
-  const [{ data: rawPunches }, { data: employees }, { data: branches }, { count: reviewCount }] = await Promise.all([
+  const [{ data: rawPunches }, { data: employees }, { data: branches }, { count: reviewCount }, { data: company }] = await Promise.all([
     query,
     employeesQuery,
     branchesQuery,
     reviewCountQuery,
+    supabase.from("companies").select("punch_lunch").eq("id", ctx.company.id).single(),
   ]);
+  const punchLunch = company?.punch_lunch ?? true;
 
   const punches = (rawPunches ?? []).filter((p) => {
     if (!q) return true;
@@ -120,6 +122,7 @@ export default async function PunchesPage({ searchParams }: PageProps<"/ponches"
           <AddPunchDialog
             employees={(employees ?? []).map((e) => ({ id: e.id, name: `${e.first_name} ${e.last_name} · ${e.code}` }))}
             defaultAt={isoToLocalInput(new Date().toISOString())}
+            punchLunch={punchLunch}
           />
         }
       />
@@ -170,7 +173,7 @@ export default async function PunchesPage({ searchParams }: PageProps<"/ponches"
       {!onlyReview && (
         <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
           <span className="mr-1 inline-block font-bold first-letter:uppercase">{day === today ? "Hoy" : formatDate(day)}</span>
-          {(Object.keys(counts) as PunchType[]).map((t) => (
+          {(Object.keys(counts) as PunchType[]).filter((t) => punchLunch || t === "in" || t === "out" || counts[t] > 0).map((t) => (
             <span key={t} className={cn("rounded-full px-3 py-1 text-xs font-bold", PUNCH_TYPE_TONE[t].bg, PUNCH_TYPE_TONE[t].text)}>
               {PUNCH_TYPE_LABEL[t]}: {counts[t]}
             </span>
@@ -243,6 +246,7 @@ export default async function PunchesPage({ searchParams }: PageProps<"/ponches"
                     </TableCell>
                     <TableCell>
                       <PunchActions
+                        punchLunch={punchLunch}
                         punch={{
                           id: p.id,
                           employeeName: `${e.first_name} ${e.last_name}`,

@@ -8,7 +8,7 @@ export default async function CompanySettingsPage() {
   const supabase = await createClient();
   const { data: company } = await supabase
     .from("companies")
-    .select("name, rnc, pay_frequency, face_match_threshold, timezone, currency")
+    .select("name, rnc, pay_frequency, face_match_threshold, require_blink, punch_lunch, timezone, currency")
     .eq("id", ctx.company.id)
     .single();
   if (!company) return null;

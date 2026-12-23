@@ -30,3 +30,11 @@ export const PUNCH_SOURCE_LABEL: Record<string, string> = {
 };
 
 export const PUNCH_TYPES: PunchType[] = ["in", "lunch_out", "lunch_in", "out"];
+
+/**
+ * Tipos que se pueden elegir. Si la empresa no poncha el almuerzo, solo entrada y salida
+ * (más el tipo actual del ponche, para poder corregir uno de almuerzo anterior).
+ */
+export function punchTypeOptions(punchLunch: boolean, current?: PunchType): PunchType[] {
+  return PUNCH_TYPES.filter((t) => punchLunch || t === "in" || t === "out" || t === current);
+}

@@ -73,6 +73,8 @@ export type EmployeeInput = {
 
 export type ComputeOptions = {
   rules: LaborRules;
+  /** ¿La empresa poncha el almuerzo? Si no, descontarlo es lo normal y no lleva aviso. Por defecto, sí. */
+  punchLunch?: boolean;
   from: string;
   to: string;
   /** ms UTC */
@@ -187,7 +189,7 @@ export function computeEmployee(input: EmployeeInput, opts: ComputeOptions): Day
       if (lunches.length === 0 && !shift.lunchPaid && !open && rawMs >= rules.auto_lunch_after_hours * HOUR) {
         workedMs -= shift.lunchMinutes * MIN;
         lunchMs = shift.lunchMinutes * MIN;
-        issues.add("Almuerzo descontado: no lo ponchó");
+        if (opts.punchLunch !== false) issues.add("Almuerzo descontado: no lo ponchó");
       } else if (lunches.length > 0 && shift.lunchPaid) {
         workedMs += Math.min(lunchMs, shift.lunchMinutes * MIN);
       }

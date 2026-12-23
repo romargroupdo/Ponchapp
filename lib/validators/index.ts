@@ -38,6 +38,9 @@ export const onboardingSchema = companySchema.extend({
 export const companySettingsSchema = companySchema.extend({
   payFrequency: z.enum(["weekly", "biweekly", "monthly"], { error: "Elige la frecuencia" }),
   faceMatchThreshold: z.coerce.number({ error: "Escribe el umbral" }).min(0.3, "Mínimo 0.30").max(0.95, "Máximo 0.95"),
+  // Casillas: solo llegan en el formulario si están marcadas
+  requireBlink: z.literal("on").optional().transform((v) => v === "on"),
+  punchLunch: z.literal("on").optional().transform((v) => v === "on"),
 });
 
 export const branchSchema = z.object({

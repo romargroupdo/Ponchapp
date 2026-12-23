@@ -1,6 +1,7 @@
 import "server-only";
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { formatCedula, formatDate, formatMoney } from "@/lib/format";
+import { PdfLogo } from "@/lib/pdf-logo";
 import type { Slip, SlipBatch } from "./slips";
 
 /** Colores de la identidad visual (versión para imprimir: fondo blanco, encabezado azul marino). */
@@ -12,8 +13,6 @@ const MUTED = "#5B6488";
 const s = StyleSheet.create({
   page: { padding: 32, fontSize: 9.5, fontFamily: "Helvetica", color: NAVY },
   header: { backgroundColor: NAVY, borderRadius: 14, padding: 16, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  logo: { fontSize: 20, fontFamily: "Helvetica-Bold", color: "#FFFFFF" },
-  logoApp: { color: YELLOW },
   headRight: { alignItems: "flex-end" },
   headLabel: { fontSize: 7, color: "#A5B4FC", letterSpacing: 1.2 },
   headValue: { fontSize: 11, fontFamily: "Helvetica-Bold", color: "#FFFFFF", marginTop: 2 },
@@ -80,9 +79,7 @@ function SlipPage({ batch, slip }: { batch: SlipBatch; slip: Slip }) {
     <Page size="LETTER" style={s.page}>
       <View style={s.header}>
         <View>
-          <Text style={s.logo}>
-            Ponch<Text style={s.logoApp}>App</Text>
-          </Text>
+          <PdfLogo size={20} />
           <Text style={{ color: "#B8C0E0", fontSize: 9, marginTop: 4 }}>
             {company.name}
             {company.rnc ? ` · RNC ${company.rnc}` : ""}

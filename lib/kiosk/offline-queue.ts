@@ -11,7 +11,7 @@
 export type QueuedPunch = {
   clientUuid: string;
   embedding: number[];
-  liveness: { method: "blink" | "head_turn"; score: number };
+  liveness: { method: "blink" | "head_turn" | "passive"; score: number };
   evidence?: string;
   /** Hora del ponche (reloj del dispositivo + desfase con el servidor), ISO con zona */
   capturedAt: string;

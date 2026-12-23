@@ -6,6 +6,9 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { recomputeAttendance } from "@/lib/attendance/recompute";
+import { addDays } from "@/lib/engine/time";
+import { todayInTz } from "@/lib/format";
 import { fromDb, fromZod, formToObject, type ActionState } from "@/lib/actions";
 import { branchSchema, catalogItemSchema, companySettingsSchema, memberSchema } from "@/lib/validators";
 
@@ -16,6 +19,7 @@ export async function updateCompany(_prev: State, fd: FormData): Promise<State> 
   const parsed = companySettingsSchema.safeParse(formToObject(fd));
   if (!parsed.success) return fromZod(parsed.error);
   const supabase = await createClient();
+  const { data: before } = await supabase.from("companies").select("punch_lunch").eq("id", ctx.company.id).single();
   const { error } = await supabase
     .from("companies")
     .update({
@@ -23,9 +27,20 @@ export async function updateCompany(_prev: State, fd: FormData): Promise<State> 
       rnc: parsed.data.rnc,
       pay_frequency: parsed.data.payFrequency,
       face_match_threshold: parsed.data.faceMatchThreshold,
+      require_blink: parsed.data.requireBlink,
+      punch_lunch: parsed.data.punchLunch,
     })
     .eq("id", ctx.company.id);
   if (error) return fromDb(error);
+  if (before && before.punch_lunch !== parsed.data.punchLunch) {
+    // Cambian los avisos de "no ponchó el almuerzo" (no las horas)
+    const today = todayInTz();
+    try {
+      await recomputeAttendance({ companyId: ctx.company.id, from: addDays(today, -14), to: today });
+    } catch (e) {
+      console.error(e);
+    }
+  }
   revalidatePath("/", "layout");
   return { ok: true, message: "Empresa actualizada" };
 }

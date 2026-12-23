@@ -327,7 +327,7 @@ PonchApp/
 │  └─ format.ts                     # RD$, fechas, cédula (000-0000000-0)
 ├─ public/
 │  ├─ models/                       # Modelos de Human (servidos localmente para offline)
-│  ├─ icons/                        # Íconos PWA (rostro con check)
+│  ├─ icons/                        # Íconos PWA (marco de escaneo con check)
 │  └─ sounds/punch-ok.mp3, punch-error.mp3
 ├─ supabase/
 │  ├─ config.toml
@@ -368,7 +368,7 @@ brand: {
 status: { present: '#4ADE80', late: '#FFD43B', absent: '#F87171', excused: '#60A5FA' }
 ```
 
-Mapeo a variables de shadcn/ui (`--background`, `--card`, `--primary`, `--primary-foreground`, `--muted-foreground`, `--ring`, etc.) en `globals.css`, en HSL. Tipografía: **Nunito** (800/900 para títulos, 400 para cuerpo) con `next/font`. Componentes de marca: `<PillTitle>Ponchar <Pill>en un segundo.</Pill></PillTitle>`, `<BadgeLabel badge="KIOSCO">PONCHE</BadgeLabel>`, logo "**Ponch**App" con "App" en amarillo + ícono de rostro con check (SVG propio). Botones del kiosco mínimo 64 px de alto, `rounded-2xl`.
+Mapeo a variables de shadcn/ui (`--background`, `--card`, `--primary`, `--primary-foreground`, `--muted-foreground`, `--ring`, etc.) en `globals.css`, en HSL. Tipografía: **Nunito** (800/900 para títulos, 400 para cuerpo) con `next/font`. Componentes de marca: `<PillTitle>Ponchar <Pill>en un segundo.</Pill></PillTitle>`, `<BadgeLabel badge="KIOSCO">PONCHE</BadgeLabel>`, logo "**Ponch**App" en **Manrope** + ícono de marco de escaneo facial con check (SVG propio, `lib/brand.ts`). Botones del kiosco mínimo 64 px de alto, `rounded-2xl`.
 
 ---
 
